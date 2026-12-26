@@ -1,0 +1,207 @@
+// Каталог — структура как src/components/catalog/SiteCatalog.tsx: группы разделов (GroupNav),
+// вкладки группы, поиск, сетка карточек (SiteRow/PackCard), страница элемента (ItemPage),
+// оффлайн-заметка, «Опубликовать». Группы и вкладки — из catalog/sections.ts.
+import { ScrollView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { Button } from "../components/button.slint";
+import { Card } from "../components/card.slint";
+import { Chip } from "../components/chip.slint";
+import { TextField } from "../components/text-field.slint";
+import { Icon } from "../components/icon.slint";
+import { ModItem } from "../models.slint";
+
+export component CatalogScreen inherits Rectangle {
+    in property <[ModItem]> mods;
+    in property <bool> offline: false;
+    // Сборка, под версию и загрузчик которой ищем моды (пусто — не выбрана).
+    in property <string> build-name;
+    // Идёт поиск Modrinth: показываем индикатор.
+    in property <bool> searching: false;
+    // Ошибка загрузки каталога (нет сети, сбой Modrinth). Пусто — ошибки нет.
+    in property <string> catalog-error: "";
+    callback retry();
+    in-out property <int> group-index: 0;
+    in-out property <int> tab-index: 0;
+    in-out property <string> query;
+    // Открытая страница элемента (пусто — список).
+    in-out property <string> item-id;
+    in property <string> item-title;
+    in property <string> item-author;
+
+    // Группы из sections.ts: Все, Сборки, Моды, Графика, Миры, Внешность.
+    property <[string]> groups: ["Все", "Сборки", "Моды", "Графика", "Миры", "Внешность"];
+    property <[string]> tabs: root.group-index == 0 ? ["Все"]
+        : root.group-index == 1 ? ["Сборки модов"]
+        : root.group-index == 2 ? ["Моды", "Плагины", "Дата-паки"]
+        : root.group-index == 3 ? ["Ресурс-паки", "Шейдеры"]
+        : root.group-index == 4 ? ["Карты", "Сиды"]
+        : ["Скины", "Плащи"];
+
+    // Колбэки: поиск и разделы (search_catalog / cf_search), установка (install_content / install_mod),
+    // публикация (ссылка на сайт), страница элемента (ItemPage).
+    callback search(string);
+    callback install-mod(string);
+    callback open-item(string);
+    callback close-item();
+    callback publish();
+    callback set-filter(string);
+
+    background: transparent;
+
+    ScrollView {
+        width: parent.width;
+        height: parent.height;
+
+    VerticalLayout {
+        padding: 24px;
+        spacing: 12px;
+        alignment: start;
+
+        HorizontalLayout {
+            Text { text: "Каталог"; font-size: 24px; color: Theme.on-surface; vertical-alignment: center; }
+            Rectangle { }
+            Button { text: "Опубликовать"; kind: "outlined"; icon: "\u{e255}"; clicked => { root.publish(); } }
+        }
+
+        // GroupNav: первый уровень — группы.
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: start;
+            for g[i] in root.groups : Chip {
+                text: g;
+                selected: root.group-index == i;
+                clicked => { root.group-index = i; root.tab-index = 0; root.item-id = ""; }
+            }
+        }
+        // Второй уровень — вкладки текущей группы (у групп с одной вкладкой ряд не нужен).
+        if root.tabs.length > 1 : HorizontalLayout {
+            spacing: 8px;
+            alignment: start;
+            for t[i] in root.tabs : Chip {
+                text: t;
+                selected: root.tab-index == i;
+                clicked => { root.tab-index = i; root.set-filter(t); }
+            }
+        }
+
+        if root.build-name != "" : HorizontalLayout {
+            spacing: 8px;
+            Text { text: "Сборка: " + root.build-name; font-size: 14px; color: Theme.on-surface-variant; vertical-alignment: center; }
+        }
+
+        // Индикатор поиска (Modrinth): тонкая полоса primary.
+        if root.searching : Rectangle {
+            height: 4px;
+            border-radius: Theme.shape-full;
+            background: Theme.surface-container-highest;
+            Rectangle {
+                x: 0;
+                width: parent.width * 0.4;
+                height: parent.height;
+                border-radius: Theme.shape-full;
+                background: Theme.primary;
+            }
+        }
+
+        if root.offline : Card {
+            height: 48px;
+            HorizontalLayout {
+                padding: 12px;
+                spacing: 8px;
+                Icon { glyph: "\u{f8b6}"; icon-size: 20px; color: Theme.error; width: 20px; }
+                Text { text: "Нет сети — картинки и свежие данные появятся, когда она вернётся"; font-size: 13px; color: Theme.on-surface-variant; vertical-alignment: center; }
+            }
+        }
+
+        // Страница элемента (ItemPage): заголовок, автор, установка, назад.
+        if root.item-id != "" : Card {
+            VerticalLayout {
+                padding: 20px;
+                spacing: 12px;
+                HorizontalLayout {
+                    Button { text: "Назад"; kind: "text"; icon: "\u{e5c4}"; clicked => { root.close-item(); } }
+                    Rectangle { }
+                }
+                Text { text: root.item-title; font-size: 26px; color: Theme.on-surface; }
+                Text { text: "Автор: " + root.item-author; font-size: 14px; color: Theme.on-surface-variant; }
+                HorizontalLayout {
+                    alignment: end;
+                    Button { text: "Установить"; icon: "\u{f090}"; clicked => { root.install-mod(root.item-id); } }
+                }
+            }
+        }
+
+        if root.item-id == "" : HorizontalLayout {
+            spacing: 12px;
+            TextField { horizontal-stretch: 1; placeholder: "Поиск по каталогу"; text <=> root.query; }
+            Button { text: "Найти"; clicked => { root.search(root.query); } }
+        }
+
+        // Сетка карточек (PackCard / SiteRow): адаптивные колонки, плитки растягиваются.
+        if root.catalog-error != "" && !root.searching : Card {
+            height: 120px;
+            VerticalLayout {
+                alignment: center;
+                spacing: 10px;
+                padding: 16px;
+                Text { text: root.catalog-error; font-size: 15px; color: Theme.on-surface; horizontal-alignment: center; wrap: word-wrap; }
+                HorizontalLayout { alignment: center; Button { text: "Повторить"; kind: "tonal"; clicked => { root.retry(); } } }
+            }
+        }
+
+        if root.item-id == "" && root.mods.length == 0 && !root.searching && root.catalog-error == "" : Card {
+            height: 120px;
+            VerticalLayout {
+                alignment: center;
+                padding: 16px;
+                Text { text: "Ничего не найдено. Попробуйте другой запрос."; font-size: 16px; color: Theme.on-surface; horizontal-alignment: center; }
+            }
+        }
+
+        if root.item-id == "" : Rectangle {
+            GridLayout {
+                spacing: 16px;
+                for m[i] in root.mods : Card {
+                    row: floor(i / 3);
+                    col: mod(i, 3);
+                    horizontal-stretch: 1;
+                    min-width: 240px;
+                    height: 168px;
+                    VerticalLayout {
+                        padding: 16px;
+                        spacing: 6px;
+                        HorizontalLayout {
+                            spacing: 12px;
+                            Rectangle {
+                                width: 44px;
+                                height: 44px;
+                                border-radius: Theme.shape-md;
+                                background: Theme.surface-container-highest;
+                                Icon { glyph: "\u{e87b}"; icon-size: 24px; color: Theme.on-surface-variant; }
+                            }
+                            VerticalLayout {
+                                alignment: center;
+                                Text { text: m.name; font-size: 15px; font-weight: 500; color: Theme.on-surface; overflow: elide; }
+                                Text { text: m.author + " · " + m.downloads; font-size: 12px; color: Theme.on-surface-variant; }
+                            }
+                        }
+                        Text { text: m.category; font-size: 13px; color: Theme.on-surface-variant; }
+                        Rectangle { vertical-stretch: 1; }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            Button { text: ""; icon: "\u{e88e}"; kind: "text"; clicked => { root.open-item(m.id); } }
+                            Rectangle { horizontal-stretch: 1; max-width: 10000px; }
+                            Button {
+                                text: m.installed ? "Установлен" : "Установить";
+                                kind: m.installed ? "outlined" : "tonal";
+                                enabled: !m.installed;
+                                clicked => { root.install-mod(m.id); }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    }
+}

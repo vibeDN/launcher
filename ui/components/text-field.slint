@@ -1,0 +1,51 @@
+// Поле ввода MD3 (outlined): 56px, форма xs (4), фокус — primary 2px.
+// multiline: true — поле растёт по высоте вместе с текстом и переносит слова.
+// edit-done: Enter или потеря фокуса — для настроек и чата.
+import { Theme } from "../theme.slint";
+
+export component TextField inherits Rectangle {
+    in-out property <string> text;
+    in property <string> placeholder;
+    in property <bool> password: false;
+    in property <bool> multiline: false;
+    callback edit-done();
+    callback accepted();
+
+    height: root.multiline ? max(56px, input.preferred-height + 24px) : 56px;
+    border-radius: Theme.shape-xs;
+    border-width: input.has-focus ? 2px : 1px;
+    border-color: input.has-focus ? Theme.primary : Theme.outline;
+    background: transparent;
+
+    input := TextInput {
+        x: 16px;
+        y: root.multiline ? 12px : 0px;
+        width: parent.width - 32px;
+        height: root.multiline ? parent.height - 24px : parent.height;
+        single-line: !root.multiline;
+        wrap: root.multiline ? TextWrap.word-wrap : TextWrap.no-wrap;
+        vertical-alignment: root.multiline ? top : center;
+        font-size: 16px;
+        color: Theme.on-surface;
+        input-type: root.password ? InputType.password : InputType.text;
+        text <=> root.text;
+        accepted => {
+            root.accepted();
+            root.edit-done();
+        }
+        changed has-focus => {
+            if (!self.has-focus) {
+                root.edit-done();
+            }
+        }
+    }
+
+    if input.text == "": Text {
+        x: 16px;
+        y: root.multiline ? 12px : 0px;
+        text: root.placeholder;
+        color: Theme.on-surface-variant;
+        font-size: 16px;
+        vertical-alignment: center;
+    }
+}

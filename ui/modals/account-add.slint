@@ -1,0 +1,101 @@
+// Добавить аккаунт — структура как src/modals/AccountAdd.tsx: выбор Лицензия (Microsoft) / Офлайн,
+// ожидание кода Microsoft (крупный код, ссылка, «Копировать код», «Отмена»), текущий аккаунт и выход.
+import { Theme } from "../theme.slint";
+import { Button } from "../components/button.slint";
+import { Card } from "../components/card.slint";
+import { TextField } from "../components/text-field.slint";
+import { Dialog } from "../components/dialog.slint";
+
+export component AccountAddDialog inherits Rectangle {
+    in-out property <bool> open: false;
+    in property <string> account-kind;   // "" | "offline" | "microsoft"
+    in property <string> account-nick;
+    in property <string> ms-code;        // пусто — код не запрошен
+    in property <string> ms-url;
+    in property <string> status;
+    in-out property <string> nick;
+    in-out property <int> mode: 0;       // 0 выбор, 1 офлайн-ник
+    callback set-offline-account(string);
+    callback start-ms-login();
+    callback cancel-ms-login();
+    callback copy-ms-code(string);       // код передаётся; копия в системный буфер — в движке (arboard)
+    callback logout-account();
+
+    background: transparent;
+
+    Dialog {
+        title: root.account-kind != "" ? "Аккаунт" : "Добавить аккаунт";
+        open <=> root.open;
+        panel-width: 520px;
+        dismiss => { root.cancel-ms-login(); root.open = false; root.mode = 0; }
+
+        VerticalLayout {
+            spacing: 12px;
+
+            // Уже есть аккаунт: ник и выход.
+            if root.account-kind != "" : VerticalLayout {
+                spacing: 12px;
+                Text { text: (root.account-kind == "microsoft" ? "Лицензия" : "Офлайн") + " · " + root.account-nick; font-size: 16px; color: Theme.on-surface; }
+                HorizontalLayout {
+                    alignment: end;
+                    spacing: 8px;
+                    Button { text: "Выйти"; kind: "outlined"; clicked => { root.logout-account(); } }
+                    Button { text: "Закрыть"; kind: "tonal"; clicked => { root.open = false; } }
+                }
+            }
+
+            // Ждём подтверждения Microsoft: крупный код и ссылка.
+            if root.account-kind == "" && root.ms-code != "" : VerticalLayout {
+                spacing: 12px;
+                Text { text: "Введите код на странице входа Microsoft"; font-size: 14px; color: Theme.on-surface-variant; wrap: word-wrap; }
+                Card {
+                    height: 96px;
+                    VerticalLayout {
+                        alignment: center;
+                        Text { text: root.ms-code; font-size: 40px; font-weight: 700; color: Theme.on-surface; horizontal-alignment: center; }
+                    }
+                }
+                Text { text: root.ms-url; font-size: 14px; color: Theme.primary; horizontal-alignment: center; }
+                Text { text: "Ждём подтверждения…"; font-size: 13px; color: Theme.on-surface-variant; horizontal-alignment: center; }
+                HorizontalLayout {
+                    alignment: end;
+                    spacing: 8px;
+                    Button { text: "Копировать код"; kind: "tonal"; clicked => { root.copy-ms-code(root.ms-code); } }
+                    Button { text: "Отмена"; kind: "outlined"; clicked => { root.cancel-ms-login(); } }
+                }
+            }
+
+            // Выбор способа входа.
+            if root.account-kind == "" && root.ms-code == "" && root.mode == 0 : VerticalLayout {
+                spacing: 12px;
+                Text { text: "Лицензия — вход через Microsoft: все серверы и скины. Офлайн — ник без лицензии."; font-size: 13px; color: Theme.on-surface-variant; wrap: word-wrap; }
+                HorizontalLayout {
+                    alignment: end;
+                    spacing: 8px;
+                    Button { text: "Офлайн"; kind: "outlined"; clicked => { root.mode = 1; } }
+                    Button { text: "Лицензия"; clicked => { root.start-ms-login(); } }
+                }
+            }
+
+            // Офлайн: ник 3–16, латиница, цифры, _.
+            if root.account-kind == "" && root.ms-code == "" && root.mode == 1 : VerticalLayout {
+                spacing: 12px;
+                TextField { placeholder: "Ник, 3–16 символов"; text <=> root.nick; edit-done => { } }
+                Text { text: root.status; font-size: 12px; color: Theme.error; wrap: word-wrap; }
+                HorizontalLayout {
+                    alignment: end;
+                    spacing: 8px;
+                    Button { text: "Назад"; kind: "text"; clicked => { root.mode = 0; } }
+                    Button { text: "Войти"; enabled: root.nick != ""; clicked => { root.set-offline-account(root.nick); } }
+                }
+            }
+
+            if root.status != "" && root.mode == 0 && root.account-kind == "" && root.ms-code == "" : Text {
+                text: root.status;
+                font-size: 12px;
+                color: Theme.error;
+                wrap: word-wrap;
+            }
+        }
+    }
+}

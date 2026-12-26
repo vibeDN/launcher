@@ -1,0 +1,122 @@
+// Милли — чат с ИИ (движок: src/ai.rs). Пузыри: user справа (primary-container),
+// assistant слева (surface-container-high). Строка статуса при занятости, поле ввода, Enter отправляет,
+// автопрокрутка вниз, пустое состояние с примерами. Без ключа — подсказка «Добавь ключ в Настройках».
+import { ScrollView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { Button } from "../components/button.slint";
+import { Card } from "../components/card.slint";
+import { Chip } from "../components/chip.slint";
+import { TextField } from "../components/text-field.slint";
+import { ChatMsg } from "../models.slint";
+
+export component AiChatScreen inherits Rectangle {
+    in property <[ChatMsg]> messages;
+    in property <string> busy;          // пусто — свободно, иначе статус («Ищу моды…»)
+    in property <bool> key-set: false;
+    in-out property <string> draft;
+    property <int> count: root.messages.length;
+    callback send(string);
+    callback open-settings();
+
+    background: transparent;
+
+    // Автопрокрутка вниз при новом сообщении.
+    changed count => {
+        sv.content-y = min(0px, sv.visible-height - sv.content-height);
+    }
+
+    VerticalLayout {
+        padding: 24px;
+        spacing: 12px;
+
+        HorizontalLayout {
+            Text { text: "Милли"; font-size: 24px; color: Theme.on-surface; vertical-alignment: center; }
+            Rectangle { }
+            if !root.key-set : Button { text: "Настройки"; kind: "tonal"; clicked => { root.open-settings(); } }
+        }
+
+        if !root.key-set : Card {
+            height: 48px;
+            HorizontalLayout {
+                padding: 12px;
+                Text { text: "Добавь ключ в Настройках, чтобы Милли собирала сборки"; font-size: 13px; color: Theme.error; vertical-alignment: center; }
+            }
+        }
+
+        // История: ScrollView всегда на месте (автопрокрутка); пустое состояние — примеры внутри.
+        sv := ScrollView {
+            vertical-stretch: 1;
+            VerticalLayout {
+                padding: 4px;
+                spacing: 12px;
+                if root.messages.length == 0 : VerticalLayout {
+                    alignment: center;
+                    spacing: 12px;
+                    padding-top: 80px;
+                    Text { text: "Опиши, что хочешь собрать"; font-size: 18px; color: Theme.on-surface; horizontal-alignment: center; }
+                    HorizontalLayout {
+                        alignment: center;
+                        spacing: 8px;
+                        Chip { text: "Собери сборку на 1.20.1 Fabric для FPS"; clicked => { root.draft = self.text; } }
+                        Chip { text: "Найди моды для слабого ПК"; clicked => { root.draft = self.text; } }
+                    }
+                }
+                // Ход: строка по высоте пузыря; пузырь пользователя — справа с отступом 24px, ассистента — слева.
+                for m in root.messages : Rectangle {
+                    height: bubble.height;
+                    bubble := Rectangle {
+                        y: 0;
+                        x: m.role == "user" ? parent.width - self.width : 0px;
+                        width: min(parent.width * 0.7, 560px);
+                        height: bubble-text.preferred-height + 24px;
+                        border-radius: Theme.shape-lg;
+                        background: m.role == "user" ? Theme.primary-container : Theme.surface-container-high;
+                        bubble-text := Text {
+                            x: 12px;
+                            y: 12px;
+                            width: parent.width - 24px;
+                            text: m.text;
+                            wrap: word-wrap;
+                            font-size: 14px;
+                            color: m.role == "user" ? Theme.on-primary-container : Theme.on-surface;
+                        }
+                    }
+                }
+            }
+        }
+
+        // Строка статуса: индикатор и текст, пока ИИ занята.
+        if root.busy != "" : HorizontalLayout {
+            spacing: 8px;
+            alignment: start;
+            Rectangle { width: 10px; height: 10px; y: 4px; border-radius: 5px; background: Theme.primary; }
+            Text { text: root.busy; font-size: 13px; color: Theme.on-surface-variant; }
+        }
+
+        // Ввод: Enter отправляет, пока занята — отправка заблокирована.
+        HorizontalLayout {
+            spacing: 12px;
+            TextField {
+                horizontal-stretch: 1;
+                placeholder: "Напиши Милли…";
+                multiline: true;
+                text <=> root.draft;
+                accepted => {
+                    if (root.busy == "" && root.draft != "") {
+                        root.send(root.draft);
+                        root.draft = "";
+                    }
+                }
+            }
+            Button {
+                text: "Отправить";
+                icon: "\u{e163}";
+                enabled: root.busy == "" && root.draft != "";
+                clicked => {
+                    root.send(root.draft);
+                    root.draft = "";
+                }
+            }
+        }
+    }
+}

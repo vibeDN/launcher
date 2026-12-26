@@ -1,0 +1,121 @@
+// Модели данных экранов. Моковые значения заполняет app.slint; позже их отдаёт Rust-движок.
+
+export struct NavItem {
+    label: string,
+    icon: string,   // глиф Material Symbols Rounded
+}
+
+export struct BuildItem {
+    name: string,
+    version: string,
+    loader: string,
+    last-played: string,
+    initial: string,
+}
+
+export struct ModItem {
+    id: string,
+    name: string,
+    author: string,
+    downloads: string,
+    category: string,
+    initial: string,
+    installed: bool,
+}
+
+// Сообщение чата с ИИ: role — "user" или "assistant".
+export struct ChatMsg {
+    role: string,
+    text: string,
+}
+
+export struct FriendItem {
+    name: string,
+    initial: string,
+    status: string,
+    online: bool,
+}
+
+export struct SettingItem {
+    key: string,
+    label: string,
+    hint: string,
+    on: bool,
+}
+
+export struct ServerItem {
+    name: string,
+    address: string,
+    initial: string,
+    ping: int,           // мс; -1 — нет ответа
+    players: string,     // "12/20"
+    online: bool,
+}
+
+export struct SkinItem {
+    name: string,
+    model: string,       // "classic" | "slim"
+    initial: string,
+    active: bool,
+    preview: image,      // голова скина 64x64 (рисует движок), пустая — показать букву
+}
+
+// Карточка сборки, режима или версии (обложка-буква, заголовок, подпись).
+export struct CardItem {
+    id: string,
+    title: string,
+    subtitle: string,
+    initial: string,
+}
+
+// Файл мода или ресурса в сборке (list_mods движка). enabled — включён ли.
+export struct ModFileItem {
+    name: string,
+    enabled: bool,
+    size: string,
+    version: string,
+}
+
+// Файл ресурспака или шейдера в сборке. kind задаётся колбэком (resourcepack | shader).
+export struct ContentFileItem {
+    name: string,
+    enabled: bool,
+    size: string,
+}
+
+// Мир сборки (saves/).
+export struct WorldItem {
+    name: string,
+    size: string,
+    last-played: string,
+    mode: string,
+}
+
+// Карточка проекта из каталога (страница «Подробнее»).
+export struct ProjectInfo {
+    id: string,
+    title: string,
+    author: string,
+    description: string,
+    downloads: string,
+    categories: [string],
+    icon-url: string,
+}
+
+// Карточка сборки в группе: сама сборка и индекс иконки (0..11 из набора BuildsScreen.icon-glyphs).
+export struct BuildCardItem {
+    build: BuildItem,
+    icon: int,
+}
+
+// Группа сборок (get_profile_groups): имя группы и её карточки. Пустое имя — «Без группы».
+export struct BuildGroupItem {
+    name: string,
+    cards: [BuildCardItem],
+}
+
+// Обложка сборки из каталога (картинку грузит движок). id совпадает с CardItem.id модпака.
+export struct PackCover {
+    id: string,
+    cover: image,
+}

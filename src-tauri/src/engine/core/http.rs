@@ -119,11 +119,19 @@ pub(crate) async fn read_capped(mut resp: reqwest::Response, max: usize) -> Resu
 /// сокету, и каталог «не отвечал», хотя сервер отвечает за 0,3 с (10.10.2026).
 /// PING раз в 15 с и TCP keepalive находят мёртвый сокет за секунды.
 fn build_client(native_roots: bool) -> Result<reqwest::Client, reqwest::Error> {
+    build_client_with(native_roots, Duration::from_secs(15), Duration::from_secs(60))
+}
+
+fn build_client_with(
+    native_roots: bool,
+    connect: Duration,
+    read: Duration,
+) -> Result<reqwest::Client, reqwest::Error> {
     reqwest::Client::builder()
         .user_agent(UA)
         .redirect(redirect_policy())
-        .connect_timeout(Duration::from_secs(15))
-        .read_timeout(Duration::from_secs(60))
+        .connect_timeout(connect)
+        .read_timeout(read)
         .pool_idle_timeout(Duration::from_secs(90))
         .tcp_keepalive(Duration::from_secs(20))
         .http2_keep_alive_interval(Duration::from_secs(15))
@@ -158,6 +166,14 @@ fn system_proxy() -> String {
 
 pub(crate) fn client() -> reqwest::Client {
     shared_client(&CLIENT)
+}
+
+/// For model chat only: a large request and a slow first byte are normal there, so the timeouts are longer
+/// than for the catalogue. Same UA, redirects and TLS roots as the shared client.
+pub(crate) fn chat_client() -> reqwest::Client {
+    build_client_with(true, Duration::from_secs(60), Duration::from_secs(180))
+        .or_else(|_| build_client_with(false, Duration::from_secs(60), Duration::from_secs(180)))
+        .unwrap_or_else(|_| reqwest::Client::new())
 }
 
 /// Второй пул соединений — для дублирующего запроса (hedged request, «The Tail at

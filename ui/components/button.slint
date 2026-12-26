@@ -1,0 +1,87 @@
+// Кнопка MD3: по умолчанию пилюля 40px, Label Large, state layer 8% / 10%.
+// large — CTA: прямоугольник 56px, форма lg (16). kind: filled | tonal | outlined | text | destructive.
+import { Theme } from "../theme.slint";
+import { Icon } from "icon.slint";
+
+export component Button inherits Rectangle {
+    in property <string> text;
+    in property <string> icon;
+    in property <string> kind: "filled";
+    in property <bool> large: false;
+    in property <bool> enabled: true;
+    callback clicked();
+
+    property <color> content: root.kind == "filled" ? Theme.on-primary
+        : root.kind == "tonal" ? Theme.on-secondary-container
+        : root.kind == "destructive" ? Theme.on-error-container
+        : Theme.primary;
+
+    height: root.large ? 56px : 40px;
+    // Иконочная кнопка без текста — квадрат 40px (как IconButton).
+    min-width: root.large ? 0px : (root.text == "" ? 40px : row.preferred-width + 48px);
+    border-radius: root.large ? Theme.shape-lg : Theme.shape-full;
+    background: root.kind == "filled" ? Theme.primary
+        : root.kind == "tonal" ? Theme.secondary-container
+        : root.kind == "destructive" ? Theme.error-container
+        : transparent;
+    border-width: root.kind == "outlined" ? 1px : 0px;
+    border-color: Theme.outline;
+    opacity: root.enabled ? 1 : 0.38;
+    clip: true;
+
+    row := HorizontalLayout {
+        padding-left: root.text == "" ? 0px : 24px;
+        padding-right: root.text == "" ? 0px : 24px;
+        spacing: 8px;
+        alignment: center;
+
+        if root.icon != "": Icon {
+            glyph: root.icon;
+            icon-size: 18px;
+            color: root.content;
+            width: 18px;
+        }
+        Text {
+            text: root.text;
+            font-size: root.large ? 16px : 14px;
+            font-weight: 500;
+            color: root.content;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+
+    state-layer := Rectangle {
+        background: ta.pressed ? root.content.with-alpha(Theme.state-press)
+            : ta.has-hover ? root.content.with-alpha(Theme.state-hover)
+            : transparent;
+    }
+
+    fs := FocusScope {
+        width: parent.width;
+        height: parent.height;
+        key-pressed(event) => {
+            if (root.enabled && (event.text == Key.Return || event.text == Key.Space)) {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+
+    // Видимый фокус с клавиатуры: 3px primary по эталону md3.
+    Rectangle {
+        width: parent.width;
+        height: parent.height;
+        border-radius: root.border-radius;
+        border-width: fs.has-focus ? 3px : 0px;
+        // На заполненной кнопке (фон primary) кольцо primary не видно: берём контрастный цвет.
+        border-color: root.kind == "filled" ? Theme.on-surface : Theme.primary;
+    }
+
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}

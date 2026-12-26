@@ -1,0 +1,91 @@
+// Navigation Rail MD3: ширина 80, индикатор-пилюля 56x32 secondary-container, подпись label-medium.
+import { Theme } from "../theme.slint";
+import { Icon } from "icon.slint";
+import { NavItem } from "../models.slint";
+import { ScrollView } from "std-widgets.slint";
+
+export component NavRail inherits Rectangle {
+    in property <[NavItem]> items;
+    in-out property <int> current: 0;
+    callback select(int);
+
+    width: 80px;
+    background: Theme.surface-container;
+
+    ScrollView {
+        width: parent.width;
+        height: parent.height;
+    VerticalLayout {
+        padding-top: 12px;
+        padding-bottom: 12px;
+        spacing: 4px;
+        alignment: start;
+
+        for item[i] in root.items : Rectangle {
+            height: 56px + 4px + 16px;
+
+            // Пилюля 56x32 и иконка по центру рейки; подпись — под ней, на всю ширину, по центру.
+            pill := Rectangle {
+                x: (parent.width - self.width) / 2;
+                y: 0;
+                width: 56px;
+                height: 32px;
+                border-radius: Theme.shape-full;
+                background: i == root.current ? Theme.secondary-container : transparent;
+                animate background { duration: 150ms; easing: cubic-bezier(0.2, 0, 0, 1); }
+
+                Icon {
+                    glyph: item.icon;
+                    icon-size: 24px;
+                    color: i == root.current ? Theme.on-secondary-container : Theme.on-surface-variant;
+                }
+            }
+            Text {
+                x: 0;
+                y: 36px;
+                width: parent.width;
+                text: item.label;
+                font-size: 12px;
+                font-weight: 500;
+                horizontal-alignment: center;
+                color: i == root.current ? Theme.on-surface : Theme.on-surface-variant;
+            }
+
+            state-layer := Rectangle {
+                y: 0;
+                height: 32px;
+                width: 56px;
+                x: (parent.width - self.width) / 2;
+                border-radius: Theme.shape-full;
+                background: ta.pressed ? Theme.on-surface.with-alpha(Theme.state-press)
+                    : ta.has-hover ? Theme.on-surface.with-alpha(Theme.state-hover)
+                    : transparent;
+            }
+            fs := FocusScope {
+                width: parent.width;
+                height: parent.height;
+                key-pressed(event) => {
+                    if (event.text == Key.Return || event.text == Key.Space) {
+                        root.select(i);
+                        return accept;
+                    }
+                    return reject;
+                }
+            }
+            Rectangle {
+                x: (parent.width - self.width) / 2;
+                y: 0;
+                width: 56px;
+                height: 32px;
+                border-radius: Theme.shape-full;
+                border-width: fs.has-focus ? 3px : 0px;
+                border-color: Theme.primary;
+            }
+            ta := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.select(i); }
+            }
+        }
+    }
+    }
+}

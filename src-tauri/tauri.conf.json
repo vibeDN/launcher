@@ -1,13 +1,13 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Millida Launcher",
-  "version": "2.0.270",
+  "version": "99.0.0",
   "identifier": "net.millida.launcher",
   "build": {
-    "beforeDevCommand": "bun run dev",
+    "beforeDevCommand": "bun --cwd ../legacy/web run dev",
     "devUrl": "http://localhost:5173",
-    "beforeBuildCommand": "bun run build:web",
-    "frontendDist": "../dist"
+    "beforeBuildCommand": "bun --cwd ../legacy/web run build:web",
+    "frontendDist": "../legacy/web/dist"
   },
   "app": {
     "macOSPrivateApi": true,

@@ -1,0 +1,174 @@
+// Главная — порядок секций как в оригинале (PlayHub.tsx): мои сборки, поиск, «Сборки»,
+// «Режимы», «Играть вдвоём», «Серверы». Данные моковые; колбэки названы по командам движка.
+import { ScrollView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { Button } from "../components/button.slint";
+import { Card } from "../components/card.slint";
+import { TextField } from "../components/text-field.slint";
+import { PlayCard } from "../components/play-card.slint";
+import { BuildItem, CardItem, ServerItem, PackCover } from "../models.slint";
+
+component Shelf inherits VerticalLayout {
+    in property <string> title;
+    in property <int> cols: 3;
+    spacing: 12px;
+    HorizontalLayout {
+        Text { text: root.title; font-size: 20px; font-weight: 500; color: Theme.on-surface; vertical-alignment: center; }
+        Rectangle { }
+    }
+}
+
+export component HomeScreen inherits Rectangle {
+    // Колонок столько, сколько влезает в ширину окна (карточка ~200px + зазор 16px).
+    property <int> cols: max(1, floor((root.width - 48px) / 276px));
+    in property <[BuildItem]> builds;
+    in property <[CardItem]> packs;
+    in property <[CardItem]> modes;
+    in property <[ServerItem]> servers;
+    in property <string> busy-build;
+    in property <float> busy-progress;
+    in property <string> status;
+    in property <string> account-kind;
+    callback open-account();
+    in-out property <string> query;
+    in property <[PackCover]> pack-covers;
+    callback open-pack-page(string);
+
+    // Колбэки: launch_profile, open-build (страница сборки), list_servers/join, каталог.
+    callback launch-profile(string);
+    callback open-build(string);
+    callback search(string);
+    callback open-ai-build();
+    callback open-pack(string);
+    callback launch-mode(string);
+    callback launch-server(string);
+    callback open-section(string);
+
+    background: transparent;
+
+    ScrollView {
+        width: parent.width;
+        height: parent.height;
+
+        VerticalLayout {
+            padding: 24px;
+            spacing: 28px;
+            alignment: start;
+
+            // 1. Мои сборки (MyBuildCard); нет сборок — полка версий.
+            Shelf {
+                title: root.builds.length > 0 ? "Мои сборки" : "Minecraft";
+                GridLayout {
+                    spacing: 16px;
+                    for b[i] in root.builds : PlayCard {
+                        max-width: 360px;
+                        height: 200px;
+                        row: floor(i / root.cols);
+                        col: mod(i, root.cols);
+                        title: b.name;
+                        subtitle: b.version + " · " + b.loader;
+                        icon: "\u{f8cd}";
+                        clicked => { root.open-build(b.name); }
+                    }
+                    if root.builds.length == 0 : Text {
+                        text: "Сборок пока нет — выберите версию в Каталоге";
+                        font-size: 14px;
+                        color: Theme.on-surface-variant;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+
+            // Без аккаунта: вход Лицензия или Офлайн (первый запуск).
+            if root.account-kind == "" : Card {
+                height: 84px;
+                HorizontalLayout {
+                    padding: 16px;
+                    spacing: 16px;
+                    VerticalLayout {
+                        alignment: center;
+                        spacing: 2px;
+                        Text { text: "Добавь аккаунт"; font-size: 16px; font-weight: 500; color: Theme.on-surface; }
+                        Text { text: "Лицензия — все серверы. Офлайн — ник без лицензии."; font-size: 13px; color: Theme.on-surface-variant; }
+                    }
+                    Rectangle { horizontal-stretch: 1; max-width: 10000px; }
+                    Button { text: "Войти"; kind: "tonal"; clicked => { root.open-account(); } }
+                }
+            }
+
+            // Ход запуска или установки: подпись из движка и полоса прогресса.
+            if root.busy-build != "" : Card {
+                height: 68px;
+                VerticalLayout {
+                    padding: 14px;
+                    spacing: 8px;
+                    Text { text: root.busy-build + " · " + root.status; font-size: 14px; color: Theme.on-surface; }
+                    Rectangle {
+                        height: 4px;
+                        border-radius: Theme.shape-full;
+                        background: Theme.surface-container-highest;
+                        Rectangle {
+                            width: parent.width * max(0, min(1, root.busy-progress));
+                            height: parent.height;
+                            border-radius: Theme.shape-full;
+                            background: Theme.primary;
+                        }
+                    }
+                }
+            }
+
+            // 2. Поиск (HubFind): поле, «Найти», «Собрать с ИИ».
+            HorizontalLayout {
+                spacing: 12px;
+                TextField { horizontal-stretch: 1; placeholder: "Поиск модпаков и карт или просьба к Милли"; text <=> root.query; }
+                Button { text: "Найти"; clicked => { root.search(root.query); } }
+                Button { text: "Собрать с ИИ"; kind: "tonal"; icon: "\u{e65f}"; clicked => { root.open-ai-build(); } }
+            }
+
+            // 3. Сборки (ForYou).
+            Shelf {
+                title: "Сборки";
+                if root.status != "" && root.busy-build == "" : Text { text: root.status; font-size: 13px; color: Theme.on-surface-variant; }
+                GridLayout {
+                    spacing: 16px;
+                    for p[i] in root.packs : PlayCard {
+                        row: floor(i / root.cols);
+                        col: mod(i, root.cols);
+                        title: p.title;
+                        subtitle: p.subtitle;
+                        icon: "\u{e1a1}";
+                        id: p.id;
+                        covers: root.pack-covers;
+                        clicked => { root.open-pack-page(p.id); }
+                    }
+                }
+            }
+
+            // Серверы: реальный список из движка; без серверов полка скрыта.
+            if root.servers.length > 0 : Shelf {
+                title: "Серверы";
+                GridLayout {
+                    spacing: 16px;
+                    for s[i] in root.servers : Card {
+                        row: floor(i / root.cols);
+                        col: mod(i, root.cols);
+                        horizontal-stretch: 1;
+                        height: 120px;
+                        VerticalLayout {
+                            padding: 16px;
+                            spacing: 6px;
+                            Text { text: s.name; font-size: 16px; font-weight: 500; color: Theme.on-surface; overflow: elide; }
+                            Text { text: s.players; font-size: 13px; color: Theme.on-surface-variant; }
+                            Rectangle { vertical-stretch: 1; }
+                            Button { text: "Играть"; kind: "tonal"; enabled: s.online; clicked => { root.launch-server(s.address); } }
+                        }
+                    }
+                }
+                HorizontalLayout {
+                    alignment: start;
+                    Button { text: "Все серверы"; kind: "outlined"; icon: "\u{e5cc}"; clicked => { root.open-section("servers"); } }
+                }
+            }
+        }
+    }
+}

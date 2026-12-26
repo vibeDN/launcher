@@ -1,0 +1,66 @@
+// Плитка главного экрана: форма lg (16), знак в контейнере lg, подпись снизу, state layer 8% / 10%.
+import { Theme } from "../theme.slint";
+import { Icon } from "icon.slint";
+
+export component Tile inherits Rectangle {
+    in property <string> title;
+    in property <string> subtitle;
+    in property <string> icon;
+    in property <color> mark-bg: Theme.primary-container;
+    in property <color> mark-fg: Theme.on-primary-container;
+    callback clicked();
+
+    min-height: 168px;
+    horizontal-stretch: 1;
+    max-width: 10000px;
+    border-radius: Theme.shape-lg;
+    background: Theme.surface-container-high;
+    clip: true;
+
+    VerticalLayout {
+        padding: 16px;
+        spacing: 4px;
+        alignment: space-between;
+
+        Rectangle {
+            width: 48px;
+            height: 48px;
+            border-radius: Theme.shape-lg;
+            background: root.mark-bg;
+            Icon { glyph: root.icon; icon-size: 26px; color: root.mark-fg; }
+        }
+        Text { text: root.title; font-size: 18px; font-weight: 500; color: Theme.on-surface; }
+        Text { text: root.subtitle; font-size: 13px; color: Theme.on-surface-variant; horizontal-stretch: 1; }
+    }
+
+    state-layer := Rectangle {
+        background: ta.pressed ? Theme.on-surface.with-alpha(Theme.state-press)
+            : ta.has-hover ? Theme.on-surface.with-alpha(Theme.state-hover)
+            : transparent;
+    }
+    fs := FocusScope {
+        width: parent.width;
+        height: parent.height;
+        key-pressed(event) => {
+            if (event.text == Key.Return || event.text == Key.Space) {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+
+    // Видимый фокус с клавиатуры: 3px primary по эталону md3.
+    Rectangle {
+        width: parent.width;
+        height: parent.height;
+        border-radius: root.border-radius;
+        border-width: fs.has-focus ? 3px : 0px;
+        border-color: Theme.primary;
+    }
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}

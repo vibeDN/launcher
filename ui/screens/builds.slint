@@ -1,0 +1,191 @@
+// Сборки — структура как src/screens/Builds.tsx: заголовок с действиями, карточка «Наиграно»,
+// сетка сборок, пустое состояние с тремя входами. Колбэки названы по командам движка (commands.ts).
+import { Theme } from "../theme.slint";
+import { Button } from "../components/button.slint";
+import { Card } from "../components/card.slint";
+import { Chip } from "../components/chip.slint";
+import { TextField } from "../components/text-field.slint";
+import { NewBuildDialog } from "../modals/new-build.slint";
+import { PlayCard } from "../components/play-card.slint";
+import { BuildItem, BuildGroupItem, BuildCardItem } from "../models.slint";
+
+
+// Группа сборок с заголовком и сворачиванием (локальное состояние группы).
+component BuildGroupSection inherits VerticalLayout {
+    in property <string> name;
+    in property <[BuildCardItem]> cards;
+    in property <[string]> glyphs;
+    in property <int> cols: 3;
+    property <bool> open: true;
+    callback open-build(string);
+    spacing: 10px;
+    HorizontalLayout {
+        height: 32px;
+        spacing: 8px;
+        Button { text: root.name == "" ? "Без группы" : root.name; kind: "text"; icon: root.open ? "\u{e5cf}" : "\u{e5cc}"; clicked => { root.open = !root.open; } }
+    }
+    if root.open : GridLayout {
+        spacing: 16px;
+        for c[i] in root.cards : PlayCard {
+            row: floor(i / root.cols);
+            col: mod(i, root.cols);
+            title: c.build.name;
+            subtitle: c.build.version + " · " + c.build.loader + " · " + (c.build.last-played == "" ? "ещё не запускали" : "играли " + c.build.last-played);
+            icon: root.glyphs[c.icon];
+            clicked => { root.open-build(c.build.name); }
+        }
+    }
+}
+
+export component BuildsScreen inherits Rectangle {
+    in property <[BuildItem]> builds;
+    in property <string> busy-build;
+    in property <string> status;
+    // Группы сборок (движок) и набор иконок сборки (12 глифов, индекс в BuildCardItem.icon).
+    in property <[BuildGroupItem]> build-groups: [];
+    in property <[string]> icon-glyphs: ["\u{f8cd}", "\u{e1a1}", "\u{ea28}", "\u{e875}", "\u{eae9}", "\u{eb9b}", "\u{e91d}", "\u{e589}", "\u{e564}", "\u{ea0b}", "\u{eab1}", "\u{ea63}"];
+    in property <float> busy-progress;
+    // Наиграно (get_play_stats): моковые значения до подключения движка.
+    in property <string> total-playtime: "12 ч 40 мин";
+    in property <int> sessions: 37;
+    in property <string> last-server: "Выживание с друзьями";
+    in property <int> updates-count: 2;
+    in-out property <bool> dialog-open: false;
+    // Версии Minecraft для диалога (list_versions_typed, release). Движок заменяет.
+    in property <[string]> versions: ["1.21.11", "1.21.4", "1.21.1", "1.20.6", "1.20.1", "1.19.4"];
+    in-out property <int> loader-index: 0;
+    property <int> cols: max(1, floor((root.width - 48px) / 276px));
+    property <string> new-name;
+    property <string> new-version: "1.21.11";
+    // Колбэки: launch_profile, check_updates, import_pack_file, create_profile, quick join.
+    callback launch(string);
+    callback open-build(string);
+    callback create-build(string, string, string);
+    callback update-all-mods();
+    callback open-import();
+    callback open-mods();
+    callback quick-join(string);
+
+    background: transparent;
+
+    VerticalLayout {
+        padding: 24px;
+        spacing: 16px;
+        alignment: start;
+
+        // page-head: заголовок и три действия (как в оригинале, кнопки только при наличии сборок).
+        HorizontalLayout {
+            spacing: 8px;
+            Text { text: "Сборки"; font-size: 24px; color: Theme.on-surface; vertical-alignment: center; }
+            Rectangle { }
+            if root.updates-count > 0 : Button { text: "Обновить моды (" + root.updates-count + ")"; kind: "outlined"; icon: "\u{e5d5}"; clicked => { root.update-all-mods(); } }
+            if root.builds.length > 0 : Button { text: "Импорт"; kind: "outlined"; icon: "\u{f090}"; clicked => { root.open-import(); } }
+            if root.builds.length > 0 : Button { text: "Новая сборка"; icon: "\u{e145}"; clicked => { root.dialog-open = true; } }
+        }
+
+        // «Наиграно»: суммарное время, запуски, последний сервер с «Играть».
+        if root.sessions > 0 : Card {
+            height: 96px;
+            HorizontalLayout {
+                padding: 20px;
+                spacing: 32px;
+                VerticalLayout {
+                    alignment: center;
+                    spacing: 2px;
+                    Text { text: "Наиграно"; font-size: 12px; color: Theme.on-surface-variant; }
+                    Text { text: root.total-playtime; font-size: 22px; color: Theme.on-surface; }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    spacing: 2px;
+                    Text { text: "Запусков"; font-size: 12px; color: Theme.on-surface-variant; }
+                    Text { text: root.sessions; font-size: 22px; color: Theme.on-surface; }
+                }
+                Rectangle { horizontal-stretch: 1; max-width: 10000px; }
+                VerticalLayout {
+                    alignment: center;
+                    spacing: 2px;
+                    Text { text: "Последний сервер"; font-size: 12px; color: Theme.on-surface-variant; }
+                    Text { text: root.last-server; font-size: 16px; color: Theme.on-surface; }
+                }
+                Button { text: "Играть"; kind: "tonal"; icon: "\u{e037}"; clicked => { root.quick-join(root.last-server); } }
+            }
+        }
+
+        // Ход запуска или установки сборки: подпись из движка и полоса прогресса.
+        if root.busy-build != "" : Card {
+            height: 68px;
+            VerticalLayout {
+                padding: 14px;
+                spacing: 8px;
+                Text { text: root.busy-build + " · " + root.status; font-size: 14px; color: Theme.on-surface; }
+                Rectangle {
+                    height: 4px;
+                    border-radius: Theme.shape-full;
+                    background: Theme.surface-container-highest;
+                    Rectangle {
+                        width: parent.width * max(0, min(1, root.busy-progress));
+                        height: parent.height;
+                        border-radius: Theme.shape-full;
+                        background: Theme.primary;
+                    }
+                }
+            }
+        }
+
+        // Группы сборок (как в оригинале): заголовок группы сворачивается; без групп — плоская сетка.
+        if root.build-groups.length > 0 : VerticalLayout {
+            spacing: 12px;
+            for g in root.build-groups : BuildGroupSection {
+                name: g.name;
+                cards: g.cards;
+                glyphs: root.icon-glyphs;
+                cols: root.cols;
+                open-build(n) => { root.open-build(n); }
+            }
+        }
+        if root.build-groups.length == 0 && root.builds.length > 0 : GridLayout {
+            spacing: 16px;
+            for b[i] in root.builds : PlayCard {
+                row: floor(i / root.cols);
+                col: mod(i, root.cols);
+                title: b.name;
+                subtitle: b.version + " · " + b.loader + " · " + (b.last-played == "" ? "ещё не запускали" : "играли " + b.last-played);
+                icon: root.icon-glyphs[0];
+                clicked => { root.open-build(b.name); }
+            }
+        }
+
+        if root.builds.length == 0 : Card {
+            height: 200px;
+            VerticalLayout {
+                alignment: center;
+                spacing: 12px;
+                padding: 24px;
+                Text { text: "Создай первую сборку"; font-size: 20px; color: Theme.on-surface; horizontal-alignment: center; }
+                HorizontalLayout {
+                    alignment: center;
+                    spacing: 8px;
+                    Button { text: "Новая сборка"; icon: "\u{e145}"; large: true; clicked => { root.dialog-open = true; } }
+                    Button { text: "Готовые сборки"; kind: "tonal"; icon: "\u{e8f1}"; clicked => { root.open-mods(); } }
+                    Button { text: "Импорт"; kind: "outlined"; icon: "\u{f090}"; clicked => { root.open-import(); } }
+                }
+            }
+        }
+
+        Rectangle { vertical-stretch: 1; }
+    }
+
+    NewBuildDialog {
+        width: root.width;
+        height: root.height;
+        versions: root.versions;
+        open <=> root.dialog-open;
+        create-profile(n, v, l, lv, fps) => {
+            root.create-build(n, v, l);
+            root.dialog-open = false;
+        }
+        ai-build => { root.dialog-open = false; }
+        cancel => { root.dialog-open = false; }
+    }
+}

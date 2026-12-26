@@ -1,0 +1,11 @@
+.ai-fab { position: fixed; right: 16px; bottom: 16px; z-index: 9000; width: 48px; height: 48px; border-radius: 50%; border: 0; cursor: pointer; font-weight: 700; background: var(--m-accent, #4ade80); color: #000; }
+.ai-panel { position: fixed; right: 16px; bottom: 72px; z-index: 9000; width: min(380px, calc(100vw - 32px)); height: min(560px, calc(100vh - 100px)); display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 16px; background: var(--m-surface, #1c1c1f); color: var(--m-fg, #fff); box-shadow: 0 8px 32px #0008; }
+.ai-cfg { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.ai-cfg summary { cursor: pointer; margin-bottom: 6px; }
+.ai-panel input { padding: 8px 10px; border-radius: 8px; border: 1px solid #fff2; background: #0003; color: inherit; font: inherit; }
+.ai-log { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+.ai-msg { max-width: 90%; padding: 8px 10px; border-radius: 12px; white-space: pre-wrap; font-size: 14px; background: #fff1; }
+.ai-msg.user { align-self: flex-end; background: var(--m-accent, #4ade80); color: #000; }
+.ai-msg.err { background: #f443; }
+.ai-in { display: flex; gap: 6px; }
+.ai-in input { flex: 1; }

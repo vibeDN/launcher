@@ -1,0 +1,304 @@
+// Настройки — структура как src/modals/Settings.tsx: поиск, вкладки разделов (Вид, Звук, Игра,
+// Клипы, Файлы, Аккаунт, Лаунчер), строки с переключателем, значением или кнопкой.
+import { ScrollView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { Button } from "../components/button.slint";
+import { Card } from "../components/card.slint";
+import { Chip } from "../components/chip.slint";
+import { Switch } from "../components/switch.slint";
+import { TextField } from "../components/text-field.slint";
+import { SettingItem } from "../models.slint";
+
+// Строка с полем ввода: сохраняется по Enter и при потере фокуса.
+component FieldRow inherits HorizontalLayout {
+    in property <string> title;
+    in property <string> hint;
+    in-out property <string> value;
+    in property <string> placeholder;
+    in property <bool> password: false;
+    callback commit(string);
+    height: 60px;
+    spacing: 12px;
+    padding-left: 12px;
+    padding-right: 12px;
+    VerticalLayout {
+        alignment: center;
+        spacing: 2px;
+        Text { text: root.title; font-size: 15px; color: Theme.on-surface; }
+        if root.hint != "" : Text { text: root.hint; font-size: 12px; color: Theme.on-surface-variant; }
+    }
+    Rectangle { horizontal-stretch: 1; max-width: 10000px; }
+    TextField {
+        width: 320px;
+        placeholder: root.placeholder;
+        password: root.password;
+        text <=> root.value;
+        edit-done => { root.commit(self.text); }
+    }
+}
+
+// Строка настройки: заголовок и подпись слева, справа — переключатель, значение или кнопка.
+component Row inherits HorizontalLayout {
+    in property <string> title;
+    in property <string> hint;
+    in property <string> value;        // пусто — без значения
+    in property <string> action;       // пусто — без кнопки
+    in property <string> key;
+    in property <bool> has-switch: false;
+    in property <bool> on: false;
+    callback toggled(string, bool);
+    callback act(string);
+    height: 60px;
+    spacing: 12px;
+    padding-left: 12px;
+    padding-right: 12px;
+
+    VerticalLayout {
+        alignment: center;
+        spacing: 2px;
+        Text { text: root.title; font-size: 15px; color: Theme.on-surface; }
+        if root.hint != "" : Text { text: root.hint; font-size: 12px; color: Theme.on-surface-variant; }
+    }
+    Rectangle { horizontal-stretch: 1; max-width: 10000px; }
+    if root.value != "" : VerticalLayout {
+        alignment: center;
+        Text { text: root.value; font-size: 14px; color: Theme.on-surface-variant; }
+    }
+    if root.action != "" : VerticalLayout {
+        alignment: center;
+        Button { text: root.action; kind: "tonal"; clicked => { root.act(root.key); } }
+    }
+    if root.has-switch : VerticalLayout {
+        alignment: center;
+        Switch { checked: root.on; toggled(v) => { root.toggled(root.key, v); } }
+    }
+}
+
+export component SettingsScreen inherits Rectangle {
+    // Переключатели из app.slint (SettingItem); строки ниже пока задают свои значения.
+    in property <[SettingItem]> items;
+    in-out property <int> section: 0;
+    in-out property <string> query;
+    in-out property <int> theme-index: 1;      // 0 светлая, 1 тёмная, 2 системная
+    in-out property <int> seed-index: 0;
+    in property <[color]> seeds: [#5EC64D, #9BD628, #22C7A9, #2CB6E8, #4C8DFF, #6C6BFF, #FF6B5E, #F5923B];
+    in-out property <string> accent-hex;
+    in property <[string]> seed-hex: ["5EC64D", "9BD628", "22C7A9", "2CB6E8", "4C8DFF", "6C6BFF", "FF6B5E", "F5923B"];
+
+    // Разделы в том же порядке, что в Settings.tsx.
+    property <[string]> sections: ["Вид", "Звук", "Игра", "Клипы", "Файлы", "Аккаунт", "Лаунчер", "ИИ"];
+
+    callback set-setting(string, bool);
+    // Текстовые и числовые настройки (ключи: nick, ram_mb, ai_model, ai_base_url).
+    callback set-text-setting(string, string);
+    // Аккаунт: текущий вход (account-kind "" нет | "offline" | "microsoft"); act("account") открывает диалог.
+    in property <string> account-kind;
+    in property <string> account-nick;
+    // Значения из движка.
+    in-out property <string> nick;
+    in-out property <string> ram-mb;
+    in-out property <string> ai-model;
+    in-out property <string> ai-base-url;
+    in-out property <bool> ai-key-set: false;
+    in-out property <string> api-key;
+    callback set-value(string, string);
+    callback act(string);
+    callback set-theme-mode(string);
+    callback set-seed(string);
+    callback save-api-key(string);
+
+    background: transparent;
+
+    ScrollView {
+        width: parent.width;
+        height: parent.height;
+
+        VerticalLayout {
+            padding: 24px;
+            spacing: 14px;
+            alignment: start;
+
+            HorizontalLayout {
+                spacing: 12px;
+                Text { text: "Настройки"; font-size: 24px; color: Theme.on-surface; vertical-alignment: center; }
+                Rectangle { horizontal-stretch: 1; max-width: 10000px; }
+                TextField { placeholder: "Поиск настроек"; text <=> root.query; }
+            }
+
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                for s[i] in root.sections : Chip {
+                    text: s;
+                    selected: root.section == i;
+                    clicked => { root.section = i; }
+                }
+            }
+
+            // Вид
+            if root.section == 0 : Card {
+                VerticalLayout {
+                    padding: 8px;
+                    Row { title: "Язык интерфейса"; value: "Русский"; key: "lang"; action: "Сменить"; act(k) => { root.act(k); } }
+                    Row { title: "Оптимизация"; hint: "Меньше эффектов интерфейса"; has-switch: true; key: "optimize"; on: false; toggled(k, v) => { root.set-setting(k, v); } }
+                    Row { title: "Персонаж танцует"; has-switch: true; key: "dance"; on: true; toggled(k, v) => { root.set-setting(k, v); } }
+                    Row { title: "Живой фон"; has-switch: true; key: "live-bg"; on: true; toggled(k, v) => { root.set-setting(k, v); } }
+                    Row { title: "Переход между вкладками"; has-switch: true; key: "tab-anim"; on: true; toggled(k, v) => { root.set-setting(k, v); } }
+                    Row { title: "Вид лаунчера"; hint: "Тема оформления"; key: "theme"; value: root.theme-index == 0 ? "Светлая" : root.theme-index == 1 ? "Тёмная" : "Системная"; }
+                }
+            }
+            if root.section == 0 : Card {
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 12px;
+                    Text { text: "Тема"; font-size: 16px; color: Theme.on-surface; }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: start;
+                        Chip { text: "Светлая"; selected: root.theme-index == 0; clicked => { root.theme-index = 0; root.set-theme-mode("light"); } }
+                        Chip { text: "Тёмная"; selected: root.theme-index == 1; clicked => { root.theme-index = 1; root.set-theme-mode("dark"); } }
+                        Chip { text: "Системная"; selected: root.theme-index == 2; clicked => { root.theme-index = 2; root.set-theme-mode("system"); } }
+                    }
+                    Text { text: "Цвет акцента"; font-size: 16px; color: Theme.on-surface; }
+                    HorizontalLayout {
+                        spacing: 10px;
+                        alignment: start;
+                        for c[i] in root.seeds : Rectangle {
+                            width: 32px;
+                            height: 32px;
+                            border-radius: Theme.shape-full;
+                            background: c;
+                            border-width: root.seed-index == i ? 3px : 0px;
+                            border-color: Theme.on-surface;
+                            TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.seed-index = i; root.set-seed(root.seed-hex[i]); }
+                            }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 12px;
+                        alignment: start;
+                        Text { text: "Свой цвет"; font-size: 14px; color: Theme.on-surface-variant; vertical-alignment: center; }
+                        TextField { width: 160px; placeholder: "RRGGBB"; text <=> root.accent-hex; edit-done => { if (root.accent-hex.character-count == 6) { root.set-seed(root.accent-hex); } } }
+                    }
+                }
+            }
+
+            // Звук
+            if root.section == 1 : Card {
+                VerticalLayout {
+                    padding: 8px;
+                    Row { title: "Музыка сейчас"; has-switch: true; key: "music-now"; on: true; toggled(k, v) => { root.set-setting(k, v); } }
+                    Row { title: "Музыка при запуске"; has-switch: true; key: "music-start"; on: false; toggled(k, v) => { root.set-setting(k, v); } }
+                    Row { title: "Звуки Minecraft"; has-switch: true; key: "mc-sounds"; on: true; toggled(k, v) => { root.set-setting(k, v); } }
+                    Row { title: "Громкость звуков"; value: "70%"; key: "volume"; }
+                }
+            }
+
+            // Игра
+            if root.section == 2 : Card {
+                VerticalLayout {
+                    padding: 8px;
+                    FieldRow { title: "Ник"; hint: "Имя в игре"; placeholder: "Ник"; value <=> root.nick; commit(v) => { root.set-text-setting("nick", v); } }
+                    HorizontalLayout {
+                        height: 60px;
+                        spacing: 8px;
+                        padding-left: 12px;
+                        padding-right: 12px;
+                        VerticalLayout {
+                            alignment: center;
+                            Text { text: "Память (RAM)"; font-size: 15px; color: Theme.on-surface; }
+                        }
+                        Rectangle { horizontal-stretch: 1; max-width: 10000px; }
+                        for gb in [2, 4, 6, 8, 12, 16] : Chip {
+                            text: "\{gb} ГБ";
+                            selected: root.ram-mb == "\{gb * 1024}";
+                            clicked => { root.set-text-setting("ram_mb", "\{gb * 1024}"); }
+                        }
+                    }
+                    Row { title: "Карточки поверх всех окон"; has-switch: true; key: "toasts-top"; on: true; toggled(k, v) => { root.set-setting(k, v); } }
+                    Row { title: "Напоминать о серии"; has-switch: true; key: "streak"; on: true; toggled(k, v) => { root.set-setting(k, v); } }
+                    Row { title: "Сколько висит карточка"; value: "5 с"; key: "toast-time"; }
+                    Row { title: "Откуда брать скин"; value: "Мой аккаунт"; key: "skin-source"; }
+                    Row { title: "Мод Millida"; hint: "Косметика и буст FPS"; has-switch: true; key: "mod-millida"; on: true; toggled(k, v) => { root.set-setting(k, v); } }
+                    Row { title: "Память (RAM)"; value: "4 ГБ"; key: "ram"; }
+                    Row { title: "Лаунчер при запуске игры"; has-switch: true; key: "hide-on-play"; on: true; toggled(k, v) => { root.set-setting(k, v); } }
+                    Row { title: "Вернуть лаунчер после игры"; has-switch: true; key: "return-after"; on: true; toggled(k, v) => { root.set-setting(k, v); } }
+                    Row { title: "Чат друзей поверх игры"; has-switch: true; key: "friends-overlay"; on: false; toggled(k, v) => { root.set-setting(k, v); } }
+                    Row { title: "Снапшоты в списке версий"; has-switch: true; key: "snapshots"; on: false; toggled(k, v) => { root.set-setting(k, v); } }
+                }
+            }
+
+            // Клипы
+            if root.section == 3 : Card {
+                VerticalLayout {
+                    padding: 8px;
+                    Row { title: "Клипы"; hint: "Запись и хранение фрагментов игры"; key: "clips"; action: "Открыть"; act(k) => { root.act(k); } }
+                }
+            }
+
+            // Файлы
+            if root.section == 4 : Card {
+                VerticalLayout {
+                    padding: 8px;
+                    Row { title: "Папка игры"; hint: "Сборки, моды, миры"; key: "game-dir"; action: "Открыть"; act(k) => { root.act(k); } }
+                    Row { title: "Кэш"; hint: "Загруженные файлы"; key: "cache"; action: "Очистить"; act(k) => { root.act(k); } }
+                    Row { title: "Java для всех сборок"; has-switch: true; key: "java-all"; on: true; toggled(k, v) => { root.set-setting(k, v); } }
+                    Row { title: "Скачать Java"; key: "java-download"; action: "Скачать"; act(k) => { root.act(k); } }
+                }
+            }
+
+            // Аккаунт
+            if root.section == 5 : Card {
+                VerticalLayout {
+                    padding: 8px;
+                    Row { title: "Аккаунт"; hint: root.account-kind == "" ? "не выбран" : (root.account-kind == "microsoft" ? "Лицензия" : "Офлайн") + " · " + root.account-nick; key: "account"; action: root.account-kind == "" ? "Войти" : "Сменить"; act(k) => { root.act(k); } }
+                    Row { title: "Баланс"; value: "0 рубинов"; key: "balance"; }
+                    Row { title: "Кто может звать"; value: "Друзья"; key: "invite-who"; }
+                    Row { title: "Активность в Discord"; has-switch: true; key: "discord"; on: true; toggled(k, v) => { root.set-setting(k, v); } }
+                    Row { title: "Статистика использования"; hint: "Помогает делать лаунчер лучше"; has-switch: true; key: "telemetry"; on: true; toggled(k, v) => { root.set-setting(k, v); } }
+                }
+            }
+
+            // ИИ
+            if root.section == 7 : Card {
+                VerticalLayout {
+                    padding: 8px;
+                    HorizontalLayout {
+                        height: 60px;
+                        spacing: 12px;
+                        padding-left: 12px;
+                        padding-right: 12px;
+                        VerticalLayout {
+                            alignment: center;
+                            Text { text: "Ключ ИИ-ассистента"; font-size: 15px; color: Theme.on-surface; }
+                            Text { text: root.ai-key-set ? "ключ сохранён" : "ключ не задан"; font-size: 12px; color: root.ai-key-set ? Theme.primary : Theme.on-surface-variant; }
+                        }
+                        Rectangle { horizontal-stretch: 1; max-width: 10000px; }
+                        TextField { width: 260px; placeholder: "API-ключ"; password: true; text <=> root.api-key; }
+                        VerticalLayout {
+                            alignment: center;
+                            Button { text: "Сохранить"; kind: "tonal"; clicked => { root.save-api-key(root.api-key); } }
+                        }
+                    }
+                    FieldRow { title: "Модель"; hint: "Например gpt-6-luna"; placeholder: "модель"; value <=> root.ai-model; commit(v) => { root.set-text-setting("ai_model", v); } }
+                    FieldRow { title: "Адрес API"; hint: "OpenAI-совместимый адрес"; placeholder: "https://…/v1"; value <=> root.ai-base-url; commit(v) => { root.set-text-setting("ai_base_url", v); } }
+                }
+            }
+
+            // Лаунчер
+            if root.section == 6 : Card {
+                VerticalLayout {
+                    padding: 8px;
+                    Row { title: "Новости Minecraft"; has-switch: true; key: "mc-news"; on: true; toggled(k, v) => { root.set-setting(k, v); } }
+                    Row { title: "Тестовые версии"; has-switch: true; key: "beta"; on: false; toggled(k, v) => { root.set-setting(k, v); } }
+                    Row { title: "Запускать вместе с системой"; has-switch: true; key: "autostart"; on: false; toggled(k, v) => { root.set-setting(k, v); } }
+                    Row { title: "Крестик прячет в трей"; has-switch: true; key: "close-to-tray"; on: true; toggled(k, v) => { root.set-setting(k, v); } }
+                    Row { title: "Гайд по лаунчеру"; key: "guide"; action: "Открыть"; act(k) => { root.act(k); } }
+                    Row { title: "Собран на GitHub"; hint: "Исходный код открыт"; key: "source"; value: "v2.0.270"; }
+                }
+            }
+        }
+    }
+}

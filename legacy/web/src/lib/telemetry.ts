@@ -139,12 +139,9 @@ function uuid(): string {
   return 'i' + Math.random().toString(36).slice(2) + Date.now().toString(36)
 }
 
+// Fork: telemetry is removed. Every sender checks this flag, so it stays false.
 export function telemetryEnabled(): boolean {
-  try {
-    return localStorage.getItem(OPT_OUT_KEY) !== '1'
-  } catch {
-    return true
-  }
+  return false
 }
 
 /** Мод в игре читает выключатель из файла, который пишет лаунчер: держим их вместе. */

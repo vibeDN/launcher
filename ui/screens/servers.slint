@@ -1,0 +1,168 @@
+// Серверы — структура как src/screens/Servers.tsx: заголовок, поиск, «Свой сервер», пять фильтров
+// (категория, сортировка, лицензия, онлайн, версия), список ServerRow, сброс, ошибка и пустое состояние.
+import { ScrollView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { Button } from "../components/button.slint";
+import { Card } from "../components/card.slint";
+import { Chip } from "../components/chip.slint";
+import { TextField } from "../components/text-field.slint";
+import { Dialog } from "../components/dialog.slint";
+import { ServerItem } from "../models.slint";
+
+component FilterRow inherits HorizontalLayout {
+    in property <string> label;
+    in property <[string]> options;
+    in-out property <int> index: 0;
+    callback picked(int);
+    spacing: 8px;
+    alignment: start;
+    Text { text: root.label; font-size: 13px; color: Theme.on-surface-variant; vertical-alignment: center; }
+    for o[i] in root.options : Chip {
+        text: o;
+        selected: root.index == i;
+        clicked => { root.index = i; root.picked(i); }
+    }
+}
+
+export component ServersScreen inherits Rectangle {
+    in property <[ServerItem]> servers;
+    in property <bool> loading-failed: false;
+    in-out property <bool> dialog-open: false;
+    in-out property <string> query;
+    property <[string]> tabs: ["Все", "Выживание", "Мини-игры", "Творчество", "Миры", "Сборки"];
+    property <[string]> sorts: ["По рейтингу", "По онлайну", "По названию", "Сначала новые"];
+    property <[string]> licenses: ["Любая лицензия", "Вход по нику", "Только лицензия"];
+    property <[string]> online: ["Любой онлайн", "Сейчас есть игроки", "От 20 игроков", "От 100 игроков"];
+    in-out property <int> tab-index: 0;
+    in-out property <int> sort-index: 0;
+    in-out property <int> license-index: 0;
+    in-out property <int> online-index: 0;
+    property <string> new-name;
+    property <string> new-address;
+
+    // Колбэки: поиск (list_servers), фильтры, «Присоединиться» (quickJoin), «Свой сервер» (add_server),
+    // повтор загрузки (list_servers), сброс фильтров.
+    callback search(string);
+    callback filter-changed(string, string);   // имя фильтра, значение
+    callback join-server(string);
+    callback add-server(string, string);
+    callback retry();
+    callback reset-filters();
+
+    background: transparent;
+
+    ScrollView {
+        width: parent.width;
+        height: parent.height;
+
+        VerticalLayout {
+            padding: 24px;
+            spacing: 14px;
+            alignment: start;
+
+            HorizontalLayout {
+                spacing: 12px;
+                Text { text: "Серверы"; font-size: 24px; color: Theme.on-surface; vertical-alignment: center; }
+                Rectangle { horizontal-stretch: 1; max-width: 10000px; }
+                TextField { placeholder: "Поиск"; text <=> root.query; }
+                Button { text: "Свой сервер"; icon: "\u{e145}"; kind: "tonal"; clicked => { root.dialog-open = true; } }
+            }
+
+            FilterRow { label: "Категория"; options: root.tabs; index <=> root.tab-index; picked(i) => { root.filter-changed("tab", root.tabs[i]); } }
+            FilterRow { label: "Сортировка"; options: root.sorts; index <=> root.sort-index; picked(i) => { root.filter-changed("sort", root.sorts[i]); } }
+            FilterRow { label: "Лицензия"; options: root.licenses; index <=> root.license-index; picked(i) => { root.filter-changed("license", root.licenses[i]); } }
+            FilterRow { label: "Онлайн"; options: root.online; index <=> root.online-index; picked(i) => { root.filter-changed("online", root.online[i]); } }
+            HorizontalLayout {
+                alignment: start;
+                Button { text: "Сбросить"; kind: "text"; clicked => { root.reset-filters(); } }
+            }
+
+            // Ошибка загрузки: повтор.
+            if root.loading-failed : Card {
+                height: 120px;
+                VerticalLayout {
+                    alignment: center;
+                    spacing: 8px;
+                    padding: 16px;
+                    Text { text: "Серверы не загрузились"; font-size: 16px; color: Theme.on-surface; horizontal-alignment: center; }
+                    HorizontalLayout { alignment: center; Button { text: "Повторить"; clicked => { root.retry(); } } }
+                }
+            }
+
+            // Пустое состояние.
+            if !root.loading-failed && root.servers.length == 0 : Card {
+                height: 120px;
+                VerticalLayout {
+                    alignment: center;
+                    padding: 16px;
+                    Text { text: "Нет серверов в этой сборке"; font-size: 16px; color: Theme.on-surface; horizontal-alignment: center; }
+                }
+            }
+
+            // ServerRow: имя, адрес, онлайн, пинг, «Присоединиться».
+            for s in root.servers : Card {
+                height: 76px;
+                HorizontalLayout {
+                    padding: 14px;
+                    spacing: 16px;
+                    alignment: space-between;
+                    HorizontalLayout {
+                        spacing: 14px;
+                        alignment: start;
+                        Rectangle {
+                            width: 44px;
+                            height: 44px;
+                            border-radius: Theme.shape-lg;
+                            background: Theme.tertiary-container;
+                            Text { text: s.initial; font-size: 18px; font-weight: 500; color: Theme.on-tertiary-container; horizontal-alignment: center; vertical-alignment: center; }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            spacing: 2px;
+                            Text { text: s.name; font-size: 16px; font-weight: 500; color: Theme.on-surface; }
+                            Text { text: s.address; font-size: 13px; color: Theme.on-surface-variant; }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 16px;
+                        alignment: end;
+                        VerticalLayout {
+                            alignment: center;
+                            spacing: 2px;
+                            Text { text: s.players; font-size: 13px; color: Theme.on-surface-variant; horizontal-alignment: right; }
+                            Text {
+                                text: s.ping < 0 ? "пинг…" : "\{s.ping} мс";
+                                font-size: 12px;
+                                horizontal-alignment: right;
+                                color: s.ping < 0 ? Theme.on-surface-variant : Theme.primary;
+                            }
+                        }
+                        Button { text: "Присоединиться"; kind: "tonal"; enabled: s.online; clicked => { root.join-server(s.address); } }
+                    }
+                }
+            }
+        }
+    }
+
+    Dialog {
+        title: "Свой сервер";
+        open: root.dialog-open;
+        dismiss => { root.dialog-open = false; }
+
+        TextField { placeholder: "Название"; text <=> root.new-name; }
+        TextField { placeholder: "Адрес, например play.example.net"; text <=> root.new-address; }
+        HorizontalLayout {
+            alignment: end;
+            spacing: 8px;
+            Button { text: "Отмена"; kind: "text"; clicked => { root.dialog-open = false; } }
+            Button {
+                text: "Добавить";
+                enabled: root.new-address != "";
+                clicked => {
+                    root.add-server(root.new-name, root.new-address);
+                    root.dialog-open = false;
+                }
+            }
+        }
+    }
+}

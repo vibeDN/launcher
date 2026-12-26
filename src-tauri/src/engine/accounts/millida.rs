@@ -77,6 +77,13 @@ pub fn webview_path_allowed(path: &str) -> bool {
     if clean == "/launcher/game-session" || clean == "/launcher/mod-session" {
         return false;
     }
+    // Fork: telemetry endpoints are closed even if some UI path still calls them.
+    if matches!(
+        clean,
+        "/launcher/telemetry" | "/launcher/heartbeat" | "/launcher/uninstall" | "/launcher/mod-telemetry" | "/errors"
+    ) {
+        return false;
+    }
     !clean.ends_with("/launch-token")
 }
 
@@ -1143,6 +1150,14 @@ mod tests {
             ("/launcher/game-session", false),
             ("/launcher/game-session/", false),
             ("/launcher/mod-session", false),
+            // fork: telemetry is closed, in every spelling the server would route to it
+            ("/launcher/telemetry", false),
+            ("/launcher/telemetry/", false),
+            ("/LAUNCHER/Heartbeat", false),
+            ("/launcher/uninstall", false),
+            ("/launcher/mod-telemetry", false),
+            ("/errors", false),
+            ("/launcher/plus/wallet/buy", true),
             ("/catalog/packs/arcania/launch-token", false),
             ("/core/a%2f..%2fauth/refresh", false),
             ("/core/a%5Cb", false),

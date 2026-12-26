@@ -7,8 +7,8 @@ mod app_icon;
 #[cfg(target_os = "macos")]
 mod autostart_mac;
 mod discord;
-mod secrets;
-mod commands;
+pub mod secrets;
+pub mod commands;
 pub mod tray;
 mod overlay;
 mod mic;
@@ -282,6 +282,9 @@ pub fn run() {
             commands::content::millida_mod_enabled,
             commands::content::set_millida_mod_enabled,
             commands::content::set_game_telemetry,
+            commands::ai::ai_set_key,
+            commands::ai::ai_has_key,
+            commands::ai::ai_chat,
             commands::content::pvp_hud_default,
             commands::content::set_pvp_hud_default,
             commands::content::list_versions,

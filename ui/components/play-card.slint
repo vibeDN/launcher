@@ -1,0 +1,73 @@
+// Карточка игры MD3: форма lg (16), нейтральная tonal-подложка с иконкой по типу
+// (сборка, режим, сервер), подпись снизу, state layer и фокус. Растягивается по ширине сетки.
+import { Theme } from "../theme.slint";
+import { Icon } from "icon.slint";
+import { PackCover } from "../models.slint";
+
+export component PlayCard inherits Rectangle {
+    in property <string> title;
+    in property <string> subtitle;
+    in property <string> icon;         // глиф Material Symbols по типу карточки
+    in property <string> id;           // id карточки (для обложки)
+    in property <[PackCover]> covers;  // обложки от движка; показываем ту, чей id совпал
+    callback clicked();
+
+    min-width: 180px;
+    max-width: 10000px;
+    horizontal-stretch: 1;
+    height: 240px;
+    border-radius: Theme.shape-lg;
+    background: Theme.surface-container-high;
+    clip: true;
+
+    Rectangle {
+        y: 0;
+        height: 150px;
+        width: parent.width;
+        background: @linear-gradient(150deg, Theme.primary-container 0%, Theme.surface-container-highest 70%);
+        Icon { glyph: root.icon; icon-size: 60px; color: Theme.on-primary-container; }
+        // Обложка официальной страницы: поверх глифа, если движок её прислал.
+        for c in root.covers : Image {
+            visible: c.id == root.id;
+            width: parent.width;
+            height: parent.height;
+            source: c.cover;
+            image-fit: cover;
+        }
+    }
+    VerticalLayout {
+        y: 158px;
+        padding: 12px;
+        spacing: 2px;
+        Text { text: root.title; font-size: 15px; font-weight: 500; color: Theme.on-surface; overflow: elide; }
+        Text { text: root.subtitle; font-size: 12px; color: Theme.on-surface-variant; wrap: word-wrap; height: 34px; overflow: elide; }
+    }
+
+    state-layer := Rectangle {
+        background: ta.pressed ? Theme.on-surface.with-alpha(Theme.state-press)
+            : ta.has-hover ? Theme.on-surface.with-alpha(Theme.state-hover)
+            : transparent;
+    }
+    fs := FocusScope {
+        width: parent.width;
+        height: parent.height;
+        key-pressed(event) => {
+            if (event.text == Key.Return || event.text == Key.Space) {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    Rectangle {
+        width: parent.width;
+        height: parent.height;
+        border-radius: root.border-radius;
+        border-width: fs.has-focus ? 3px : 0px;
+        border-color: Theme.primary;
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}

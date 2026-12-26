@@ -1,0 +1,98 @@
+// Сгенерировано tools/gen_theme.py из matugen. Не править руками.
+// seed: #5EC64D, тип схемы: tonal-spot (по умолчанию matugen).
+export global Theme {
+    in-out property <bool> dark: true;
+
+    in-out property <color> primary-d: #A5D396;
+    in-out property <color> primary-l: #406836;
+    out property <color> primary: dark ? primary-d : primary-l;
+    in-out property <color> on-primary-d: #11380B;
+    in-out property <color> on-primary-l: #FFFFFF;
+    out property <color> on-primary: dark ? on-primary-d : on-primary-l;
+    in-out property <color> primary-container-d: #285020;
+    in-out property <color> primary-container-l: #C0EFB0;
+    out property <color> primary-container: dark ? primary-container-d : primary-container-l;
+    in-out property <color> on-primary-container-d: #C0EFB0;
+    in-out property <color> on-primary-container-l: #002200;
+    out property <color> on-primary-container: dark ? on-primary-container-d : on-primary-container-l;
+    in-out property <color> secondary-container-d: #3C4B37;
+    in-out property <color> secondary-container-l: #D7E8CD;
+    out property <color> secondary-container: dark ? secondary-container-d : secondary-container-l;
+    in-out property <color> on-secondary-container-d: #D7E8CD;
+    in-out property <color> on-secondary-container-l: #121F0E;
+    out property <color> on-secondary-container: dark ? on-secondary-container-d : on-secondary-container-l;
+    in-out property <color> tertiary-d: #A0CFD2;
+    in-out property <color> tertiary-l: #386568;
+    out property <color> tertiary: dark ? tertiary-d : tertiary-l;
+    in-out property <color> tertiary-container-d: #1E4D50;
+    in-out property <color> tertiary-container-l: #BCEBEE;
+    out property <color> tertiary-container: dark ? tertiary-container-d : tertiary-container-l;
+    in-out property <color> on-tertiary-container-d: #BCEBEE;
+    in-out property <color> on-tertiary-container-l: #002022;
+    out property <color> on-tertiary-container: dark ? on-tertiary-container-d : on-tertiary-container-l;
+    in-out property <color> error-d: #FFB4AB;
+    in-out property <color> error-l: #BA1A1A;
+    out property <color> error: dark ? error-d : error-l;
+    in-out property <color> error-container-d: #93000A;
+    in-out property <color> error-container-l: #FFDAD6;
+    out property <color> error-container: dark ? error-container-d : error-container-l;
+    in-out property <color> on-error-container-d: #FFDAD6;
+    in-out property <color> on-error-container-l: #410002;
+    out property <color> on-error-container: dark ? on-error-container-d : on-error-container-l;
+    in-out property <color> surface-d: #11140F;
+    in-out property <color> surface-l: #F8FBF1;
+    out property <color> surface: dark ? surface-d : surface-l;
+    in-out property <color> surface-container-lowest-d: #0B0F0A;
+    in-out property <color> surface-container-lowest-l: #FFFFFF;
+    out property <color> surface-container-lowest: dark ? surface-container-lowest-d : surface-container-lowest-l;
+    in-out property <color> surface-container-low-d: #191D17;
+    in-out property <color> surface-container-low-l: #F2F5EB;
+    out property <color> surface-container-low: dark ? surface-container-low-d : surface-container-low-l;
+    in-out property <color> surface-container-d: #1D211B;
+    in-out property <color> surface-container-l: #ECEFE5;
+    out property <color> surface-container: dark ? surface-container-d : surface-container-l;
+    in-out property <color> surface-container-high-d: #272B25;
+    in-out property <color> surface-container-high-l: #E6E9E0;
+    out property <color> surface-container-high: dark ? surface-container-high-d : surface-container-high-l;
+    in-out property <color> surface-container-highest-d: #32362F;
+    in-out property <color> surface-container-highest-l: #E1E4DA;
+    out property <color> surface-container-highest: dark ? surface-container-highest-d : surface-container-highest-l;
+    in-out property <color> on-surface-d: #E1E4DA;
+    in-out property <color> on-surface-l: #191D17;
+    out property <color> on-surface: dark ? on-surface-d : on-surface-l;
+    in-out property <color> on-surface-variant-d: #C3C8BC;
+    in-out property <color> on-surface-variant-l: #43483F;
+    out property <color> on-surface-variant: dark ? on-surface-variant-d : on-surface-variant-l;
+    in-out property <color> outline-d: #8D9387;
+    in-out property <color> outline-l: #73796E;
+    out property <color> outline: dark ? outline-d : outline-l;
+    in-out property <color> outline-variant-d: #43483F;
+    in-out property <color> outline-variant-l: #C3C8BC;
+    out property <color> outline-variant: dark ? outline-variant-d : outline-variant-l;
+    in-out property <color> inverse-surface-d: #E1E4DA;
+    in-out property <color> inverse-surface-l: #2E322B;
+    out property <color> inverse-surface: dark ? inverse-surface-d : inverse-surface-l;
+    in-out property <color> inverse-on-surface-d: #2E322B;
+    in-out property <color> inverse-on-surface-l: #EFF2E8;
+    out property <color> inverse-on-surface: dark ? inverse-on-surface-d : inverse-on-surface-l;
+    in-out property <color> scrim-d: #000000;
+    in-out property <color> scrim-l: #000000;
+    out property <color> scrim: dark ? scrim-d : scrim-l;
+
+    // Шкала форм MD3 (эталон, раздел 3). Промежуточных значений вроде 24 нет.
+    out property <length> shape-xs: 4px;
+    out property <length> shape-sm: 8px;
+    out property <length> shape-md: 12px;
+    out property <length> shape-lg: 16px;
+    out property <length> shape-lg-inc: 20px;
+    out property <length> shape-xl: 28px;
+    out property <length> shape-xl-inc: 32px;
+    out property <length> shape-xxl: 48px;
+    out property <length> shape-full: 999px;
+
+    // State layers (эталон, раздел 5).
+    out property <float> state-hover: 0.08;
+    out property <float> state-focus: 0.10;
+    out property <float> state-press: 0.10;
+    out property <float> state-drag: 0.16;
+}

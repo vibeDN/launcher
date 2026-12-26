@@ -1,0 +1,40 @@
+// Строка списка MD3: высота 56, аватар-буква, заголовок и подпись со статусным кружком.
+import { Theme } from "../theme.slint";
+
+export component ListItem inherits Rectangle {
+    in property <string> headline;
+    in property <string> initial;
+    in property <string> supporting;
+    in property <color> dot: Theme.primary;
+    in property <bool> show-dot: true;
+    height: 56px;
+
+    HorizontalLayout {
+        spacing: 12px;
+        alignment: start;
+        Rectangle {
+            width: 40px;
+            height: 40px;
+            border-radius: Theme.shape-full;
+            background: Theme.primary-container;
+            Text {
+                text: root.initial;
+                font-size: 16px;
+                font-weight: 500;
+                color: Theme.on-primary-container;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 2px;
+            Text { text: root.headline; font-size: 16px; font-weight: 500; color: Theme.on-surface; }
+            HorizontalLayout {
+                spacing: 6px;
+                if root.show-dot: Rectangle { width: 8px; height: 8px; y: 6px; border-radius: 4px; background: root.dot; }
+                Text { text: root.supporting; font-size: 13px; color: Theme.on-surface-variant; }
+            }
+        }
+    }
+}

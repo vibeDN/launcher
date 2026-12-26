@@ -1,0 +1,59 @@
+// Диалог MD3: форма xl (28), surface-container-high, отступ 24, scrim за ним.
+// Появление 300 мс emphasized-decelerate. Содержимое — через @children.
+import { Theme } from "../theme.slint";
+
+export component Dialog inherits Rectangle {
+    in-out property <bool> open: false;
+    in property <string> title;
+    in property <length> panel-width: 440px;
+    callback dismiss();
+
+    z: 100;
+    visible: root.open;
+    background: Theme.scrim.with-alpha(0.6);
+    opacity: root.open ? 1 : 0;
+    animate opacity { duration: 300ms; easing: cubic-bezier(0.05, 0.7, 0.1, 1); }
+
+    // Esc закрывает диалог; при открытии фокус уходит сюда, чтобы клавиша работала сразу.
+    esc := FocusScope {
+        width: parent.width;
+        height: parent.height;
+        key-pressed(event) => {
+            if (event.text == Key.Escape && root.open) {
+                root.dismiss();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    changed open => {
+        if (self.open) {
+            esc.focus();
+        }
+    }
+
+    scrim := TouchArea {
+        clicked => { root.dismiss(); }
+    }
+
+    panel := Rectangle {
+        width: min(root.panel-width, root.width - 48px);
+        height: body.preferred-height;
+        x: (root.width - self.width) / 2;
+        y: (root.height - self.height) / 2;
+        border-radius: Theme.shape-xl;
+        background: Theme.surface-container-high;
+
+        body := VerticalLayout {
+            padding: 24px;
+            spacing: 16px;
+            Text {
+                text: root.title;
+                font-size: 24px;
+                font-weight: 400;
+                color: Theme.on-surface;
+            }
+            @children
+        }
+    }
+}

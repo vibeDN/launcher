@@ -556,8 +556,9 @@ fn telemetry_off_file() -> PathBuf {
     data_dir().join("telemetry-off")
 }
 
+// Fork: telemetry is removed. Launch sets MILLIDA_TELEMETRY=0 and the uninstall report stays silent.
 pub fn game_telemetry_enabled() -> bool {
-    enabled_at(&telemetry_off_file())
+    false
 }
 
 pub fn set_game_telemetry_enabled(on: bool) -> Result<(), String> {

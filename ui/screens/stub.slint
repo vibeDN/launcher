@@ -1,0 +1,24 @@
+// Заглушка раздела без данных: иконка и подпись «скоро». Для Серверов и Скинов в прототипе.
+import { Theme } from "../theme.slint";
+import { Icon } from "../components/icon.slint";
+
+export component StubScreen inherits Rectangle {
+    in property <string> title;
+    in property <string> glyph;
+    in property <string> note;
+    background: transparent;
+
+    VerticalLayout {
+        alignment: center;
+        spacing: 12px;
+        Rectangle {
+            width: 96px;
+            height: 96px;
+            border-radius: Theme.shape-xl;
+            background: Theme.secondary-container;
+            Icon { glyph: root.glyph; icon-size: 48px; color: Theme.on-secondary-container; }
+        }
+        Text { text: root.title; font-size: 22px; color: Theme.on-surface; horizontal-alignment: center; }
+        Text { text: root.note; font-size: 14px; color: Theme.on-surface-variant; horizontal-alignment: center; }
+    }
+}

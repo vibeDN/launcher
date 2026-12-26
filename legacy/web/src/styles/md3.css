@@ -1,0 +1,142 @@
+/* Material Design 3: единая точка правды для цветов, радиусов и тени.
+   Роли --md-* задают значения; --m-* ниже только ссылаются на них, поэтому
+   старые экраны перекрашиваются без правки своих файлов. Тёмная тема по
+   умолчанию, светлая — при data-theme="light" на <html>. */
+
+:root {
+  /* Тёмная схема (тональная палитра от зелёного seed #5EC64D). */
+  --md-primary: #9AD883;
+  --md-on-primary: #0E3A07;
+  --md-primary-container: #1F4D17;
+  --md-on-primary-container: #B6F3A0;
+  --md-secondary: #BFCBB3;
+  --md-on-secondary: #2A3424;
+  --md-secondary-container: #3E4B37;
+  --md-on-secondary-container: #DBE8CE;
+  --md-tertiary: #A3D2D6;
+  --md-on-tertiary: #053739;
+  --md-error: #FFB4AB;
+  --md-on-error: #690005;
+  --md-error-container: #93000A;
+  --md-on-error-container: #FFDAD6;
+
+  /* Тонировка: контейнеры подмешивают primary в процентах, как elevation по тону. */
+  --md-surface: color-mix(in srgb, var(--md-primary) 3%, #121412);
+  --md-surface-dim: var(--md-surface);
+  --md-surface-container-lowest: color-mix(in srgb, var(--md-primary) 2%, #0D0F0D);
+  --md-surface-container-low: color-mix(in srgb, var(--md-primary) 5%, #191B19);
+  --md-surface-container: color-mix(in srgb, var(--md-primary) 7%, #1E201E);
+  --md-surface-container-high: color-mix(in srgb, var(--md-primary) 9%, #282A28);
+  --md-surface-container-highest: color-mix(in srgb, var(--md-primary) 12%, #333533);
+  --md-on-surface: #E3E3DE;
+  --md-on-surface-variant: #C3C8BE;
+  --md-outline: #8D9289;
+  --md-outline-variant: #434841;
+  --md-inverse-surface: #E3E3DE;
+  --md-inverse-on-surface: #2F312F;
+  --md-scrim: #000000;
+
+  /* State layers: прозрачный слой поверх роли, без новых цветов. */
+  --md-state-hover: 8%;
+  --md-state-focus: 12%;
+  --md-state-press: 12%;
+  --md-state-drag: 16%;
+
+  /* Единая шкала форм: sm 8, md 12, lg 16, xl 24. Full-pill только для чипов и переключателей. */
+  --md-shape-sm: 8px;
+  --md-shape-md: 12px;
+  --md-shape-lg: 16px;
+  --md-shape-xl: 24px;
+  --md-shape-full: 999px;
+  --md-shape-small: var(--md-shape-sm);
+  --md-shape-medium: var(--md-shape-md);
+  --md-shape-large: var(--md-shape-lg);
+
+  /* Elevation через тонировку: поверхность светлеет, тень почти не нужна. */
+  --md-elev-1: 0 1px 2px rgba(0, 0, 0, .30), 0 1px 3px 1px rgba(0, 0, 0, .15);
+  --md-elev-3: 0 4px 8px 3px rgba(0, 0, 0, .15), 0 1px 3px rgba(0, 0, 0, .30);
+
+  --md-rgb-primary: 154, 216, 131;
+
+  color-scheme: dark;
+}
+
+:root[data-theme="light"] {
+  --md-primary: #3D6B2A;
+  --md-on-primary: #FFFFFF;
+  --md-primary-container: #BCF0A6;
+  --md-on-primary-container: #072100;
+  --md-secondary: #53624B;
+  --md-on-secondary: #FFFFFF;
+  --md-secondary-container: #D5E8CB;
+  --md-on-secondary-container: #111E0E;
+  --md-tertiary: #386569;
+  --md-on-tertiary: #FFFFFF;
+  --md-error: #BA1A1A;
+  --md-on-error: #FFFFFF;
+  --md-error-container: #FFDAD6;
+  --md-on-error-container: #410002;
+
+  --md-surface: #F8FAF4;
+  --md-surface-dim: #D8DBD4;
+  --md-surface-container-lowest: #FFFFFF;
+  --md-surface-container-low: #F2F4EE;
+  --md-surface-container: #ECEEE8;
+  --md-surface-container-high: #E6E9E2;
+  --md-surface-container-highest: #E0E3DC;
+  --md-on-surface: #191C1A;
+  --md-on-surface-variant: #434842;
+  --md-outline: #73786F;
+  --md-outline-variant: #C3C8BE;
+  --md-inverse-surface: #2E312F;
+  --md-inverse-on-surface: #F0F1EC;
+
+  --md-elev-1: 0 1px 2px rgba(0, 0, 0, .18), 0 1px 3px 1px rgba(0, 0, 0, .08);
+  --md-elev-3: 0 4px 8px 3px rgba(0, 0, 0, .08), 0 1px 3px rgba(0, 0, 0, .18);
+
+  --md-rgb-primary: 61, 107, 42;
+
+  color-scheme: light;
+}
+
+/* Старые имена --m-* ведут на роли MD3. Ничего не переписано в экранных файлах. */
+:root {
+  --m-bg: var(--md-surface);
+  --m-surface: var(--md-surface-container);
+  --m-surface-2: var(--md-surface-container-high);
+  --m-raised: var(--md-surface-container-highest);
+  --m-inset: var(--md-surface-container-lowest);
+  --m-border: color-mix(in srgb, var(--md-outline-variant) 60%, transparent);
+  --m-border-strong: var(--md-outline-variant);
+
+  --m-fg: var(--md-on-surface);
+  --m-fg-muted: var(--md-on-surface-variant);
+  --m-fg-subtle: var(--md-on-surface-variant);
+  --m-fg-faint: var(--md-outline);
+
+  --m-accent: var(--md-primary);
+  --m-accent-hover: color-mix(in srgb, var(--md-primary) 92%, var(--md-on-primary-container));
+  --m-accent-fg: var(--md-on-primary);
+  --m-accent-rgb: var(--md-rgb-primary);
+  --m-accent-soft: var(--md-primary-container);
+  --m-accent-glow: var(--md-elev-3);
+  --m-grad: linear-gradient(135deg, var(--md-primary-container), var(--md-primary));
+
+  --m-danger: var(--md-error);
+  --m-danger-soft: var(--md-error-container);
+  --m-success: var(--md-primary);
+  --m-success-soft: var(--md-primary-container);
+  --m-info: var(--md-tertiary);
+  --m-info-soft: color-mix(in srgb, var(--md-tertiary) 16%, transparent);
+  --m-warning: #F5AA38;
+  --m-warning-soft: color-mix(in srgb, #F5AA38 16%, transparent);
+
+  --m-r-mini: var(--md-shape-small);
+  --m-r-ctl: var(--md-shape-medium);
+  --m-r-md: var(--md-shape-large);
+  --m-r-card: var(--md-shape-large);
+  --m-r-pill: var(--md-shape-full);
+
+  --m-shadow-md: var(--md-elev-1);
+  --m-shadow-lg: var(--md-elev-3);
+}

@@ -1,0 +1,55 @@
+// Переключатель MD3: дорожка 52x32, бегунок 24 (вкл) / 16 (выкл), переход standard 150 мс.
+import { Theme } from "../theme.slint";
+
+export component Switch inherits Rectangle {
+    in-out property <bool> checked: false;
+    callback toggled(bool);
+
+    width: 52px;
+    height: 32px;
+    border-radius: Theme.shape-full;
+    background: root.checked ? Theme.primary : Theme.surface-container-highest;
+    border-width: root.checked ? 0px : 2px;
+    border-color: Theme.outline;
+    animate background { duration: 150ms; easing: cubic-bezier(0.2, 0, 0, 1); }
+
+    thumb := Rectangle {
+        width: root.checked ? 24px : 16px;
+        height: self.width;
+        border-radius: Theme.shape-full;
+        x: root.checked ? root.width - self.width - 4px : 8px;
+        y: (root.height - self.height) / 2;
+        background: root.checked ? Theme.on-primary : Theme.outline;
+        animate x, width { duration: 150ms; easing: cubic-bezier(0.2, 0, 0, 1); }
+    }
+
+    fs := FocusScope {
+        width: parent.width;
+        height: parent.height;
+        key-pressed(event) => {
+            if (event.text == Key.Return || event.text == Key.Space) {
+                root.checked = !root.checked;
+                root.toggled(root.checked);
+                return accept;
+            }
+            return reject;
+        }
+    }
+
+    // Видимый фокус с клавиатуры: 3px primary по эталону md3.
+    Rectangle {
+        width: parent.width;
+        height: parent.height;
+        border-radius: root.border-radius;
+        border-width: fs.has-focus ? 3px : 0px;
+        border-color: Theme.primary;
+    }
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.checked = !root.checked;
+            root.toggled(root.checked);
+        }
+    }
+}

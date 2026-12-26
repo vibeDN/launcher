@@ -1,0 +1,110 @@
+// Новая сборка — структура как src/modals/NewBuild.tsx: имя, загрузчик, версия Minecraft,
+// версия загрузчика, буст FPS, подписи блокировок. Диалог xl (28).
+// Колбэк create-profile повторяет аргументы команды create_profile.
+import { Theme } from "../theme.slint";
+import { Button } from "../components/button.slint";
+import { Chip } from "../components/chip.slint";
+import { TextField } from "../components/text-field.slint";
+import { Switch } from "../components/switch.slint";
+import { Dialog } from "../components/dialog.slint";
+
+export component NewBuildDialog inherits Rectangle {
+    in-out property <bool> open: false;
+    // Версии Minecraft (list_versions_typed, только release); первые 24 показаны чипами.
+    in property <[string]> versions;
+    in-out property <string> version: "1.21.11";
+    in-out property <int> loader-index: 1;   // 0 vanilla, 1 fabric, 2 quilt, 3 forge, 4 neoforge, 5 legacyfabric
+    in-out property <string> name;
+    in-out property <string> loader-version;
+    in-out property <bool> fps: true;
+    in property <bool> busy: false;
+    // Подписи блокировок загрузчиков (пустая строка — загрузчик доступен).
+    in property <[string]> blocks: ["", "", "", "", "", ""];
+
+    property <[string]> loader-ids: ["vanilla", "fabric", "quilt", "forge", "neoforge", "legacyfabric"];
+    property <[string]> loader-labels: ["Vanilla", "Fabric", "Quilt", "Forge", "NeoForge", "Legacy Fabric"];
+    property <[string]> loader-subs: ["без модов", "косметика", "", "", "", ""];
+    property <bool> fps-allowed: root.loader-index >= 1 && root.loader-index <= 4;
+
+    callback create-profile(string, string, string, string, bool);   // name, version, loader, loader-version, fps
+    callback ai-build();
+    callback cancel();
+
+    background: transparent;
+
+    Dialog {
+        title: "Новая сборка";
+        panel-width: 600px;
+        open: root.open;
+        dismiss => { root.cancel(); }
+
+        VerticalLayout {
+            spacing: 12px;
+
+            TextField { placeholder: "Название"; text <=> root.name; }
+
+            Text { text: "Загрузчик"; font-size: 13px; color: Theme.on-surface-variant; }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                for l[i] in root.loader-labels : Chip {
+                    text: l;
+                    selected: root.loader-index == i;
+                    clicked => {
+                        if (root.blocks[i] == "") {
+                            root.loader-index = i;
+                            root.loader-version = "";
+                        }
+                    }
+                }
+            }
+            // Подпись выбранного загрузчика или причина блокировки; для Vanilla — что не будет доступно.
+            Text {
+                text: root.blocks[root.loader-index] != "" ? root.blocks[root.loader-index]
+                    : root.loader-index == 0 ? "Не будет косметики Millida, оптимизации, буста FPS и модов"
+                    : root.loader-subs[root.loader-index];
+                font-size: 12px;
+                color: root.blocks[root.loader-index] != "" ? Theme.error : Theme.on-surface-variant;
+            }
+
+            Text { text: "Версия Minecraft"; font-size: 13px; color: Theme.on-surface-variant; }
+            HorizontalLayout {
+                spacing: 6px;
+                alignment: start;
+                for v[i] in root.versions : Chip {
+                    visible: i < 24;
+                    text: v;
+                    selected: root.version == v;
+                    clicked => { root.version = v; }
+                }
+            }
+
+            HorizontalLayout {
+                spacing: 12px;
+                TextField { horizontal-stretch: 1; placeholder: "Версия загрузчика"; text <=> root.loader-version; }
+            }
+
+            HorizontalLayout {
+                spacing: 12px;
+                alignment: start;
+                Text { text: "Буст FPS"; font-size: 15px; color: root.fps-allowed ? Theme.on-surface : Theme.on-surface-variant; vertical-alignment: center; }
+                Switch { checked: root.fps && root.fps-allowed; toggled(v) => { root.fps = v; } }
+            }
+
+            HorizontalLayout {
+                alignment: end;
+                spacing: 8px;
+                Button { text: "Собрать с Милли"; kind: "text"; icon: "\u{ea6a}"; clicked => { root.ai-build(); } }
+                Button { text: "Отмена"; kind: "outlined"; clicked => { root.cancel(); } }
+                Button {
+                    text: busy ? "Создаём…" : "Создать";
+                    enabled: !root.busy && root.version != "" && root.blocks[root.loader-index] == "";
+                    clicked => {
+                        root.create-profile(root.name == "" ? "Новая сборка" : root.name, root.version,
+                            root.loader-ids[root.loader-index], root.loader-version, root.fps && root.fps-allowed);
+                    }
+                }
+            }
+        }
+    }
+}

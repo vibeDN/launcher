@@ -1,0 +1,13 @@
+// Глиф Material Symbols Rounded (Apache-2.0). Код глифа — строка вида "\u{e9b2}".
+import "../../fonts/MaterialSymbolsRounded.ttf";
+
+export component Icon inherits Text {
+    in property <string> glyph;
+    in property <length> icon-size: 24px;
+    text: root.glyph;
+    font-family: "Material Symbols Rounded";
+    font-size: root.icon-size;
+    font-weight: 400;
+    horizontal-alignment: center;
+    vertical-alignment: center;
+}

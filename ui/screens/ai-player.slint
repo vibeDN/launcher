@@ -1,0 +1,131 @@
+// ИИ-игрок — мод-шлюз даёт ИИ играть как отдельный игрок в выбранной сборке.
+// Состояние: "off" | "installing" | "running" | "error". Колбэки названы по смыслу, движок подключает сам.
+import { ScrollView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { Button } from "../components/button.slint";
+import { Card } from "../components/card.slint";
+import { Chip } from "../components/chip.slint";
+import { Switch } from "../components/switch.slint";
+import { TextField } from "../components/text-field.slint";
+
+export component AiPlayerScreen inherits Rectangle {
+    in property <[string]> builds;                 // имена сборок для выбора
+    in-out property <int> build-index: 0;
+    in property <string> player-state: "off";             // off | installing | running | error
+    in property <bool> agent-on: false;            // переключатель «Агент включён» (отражает состояние)
+    in property <[string]> goals;                  // список целей
+    in property <[string]> log;                    // события агента
+    in-out property <string> goal-draft;
+    in-out property <string> whitelist;            // ники через запятую
+    callback add-ai-player(string);                // build
+    callback set-ai-player-on(bool);
+    callback ai-player-goal(string);               // новая цель
+    callback set-ai-whitelist(string);             // ники через запятую
+
+    background: transparent;
+
+    ScrollView {
+        width: parent.width;
+        height: parent.height;
+
+        VerticalLayout {
+            padding: 24px;
+            spacing: 14px;
+            alignment: start;
+
+            Text { text: "ИИ-игрок"; font-size: 24px; color: Theme.on-surface; }
+            Text { text: "ИИ играет в сборке как отдельный игрок. Нужен мод-шлюз в сборке."; font-size: 13px; color: Theme.on-surface-variant; wrap: word-wrap; }
+
+            // Выбор сборки.
+            Card {
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 10px;
+                    Text { text: "Сборка"; font-size: 15px; color: Theme.on-surface; }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: start;
+                        for b[i] in root.builds : Chip {
+                            text: b;
+                            selected: root.build-index == i;
+                            clicked => { root.build-index = i; }
+                        }
+                    }
+                    if root.builds.length == 0 : Text { text: "Сначала создайте сборку"; font-size: 13px; color: Theme.on-surface-variant; }
+                    HorizontalLayout {
+                        alignment: start;
+                        Button {
+                            text: "Добавить ИИ-игрока в сборку";
+                            icon: "\u{f06c}";
+                            enabled: root.builds.length > 0 && root.player-state != "installing";
+                            clicked => { root.add-ai-player(root.builds[root.build-index]); }
+                        }
+                    }
+                }
+            }
+
+            // Состояние и переключатель.
+            Card {
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 10px;
+                    HorizontalLayout {
+                        spacing: 12px;
+                        VerticalLayout {
+                            alignment: center;
+                            Text { text: "Агент включён"; font-size: 15px; color: Theme.on-surface; }
+                            Text {
+                                text: root.player-state == "installing" ? "Устанавливаем мод-шлюз…" : root.player-state == "running" ? "Работает" : root.player-state == "error" ? "Ошибка — смотрите журнал" : "Выключен";
+                                font-size: 12px;
+                                color: root.player-state == "error" ? Theme.error : Theme.on-surface-variant;
+                            }
+                        }
+                        Rectangle { horizontal-stretch: 1; max-width: 10000px; }
+                        VerticalLayout { alignment: center; Switch { checked: root.agent-on; toggled(v) => { root.set-ai-player-on(v); } } }
+                    }
+                }
+            }
+
+            // Цели.
+            Card {
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 10px;
+                    Text { text: "Цели"; font-size: 15px; color: Theme.on-surface; }
+                    if root.goals.length == 0 : Text { text: "Целей пока нет"; font-size: 13px; color: Theme.on-surface-variant; }
+                    for g in root.goals : Text { text: "• " + g; font-size: 14px; color: Theme.on-surface; wrap: word-wrap; }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        TextField { horizontal-stretch: 1; multiline: true; placeholder: "Новая цель, например: построить дом у реки"; text <=> root.goal-draft; accepted => { if (root.goal-draft != "") { root.ai-player-goal(root.goal-draft); root.goal-draft = ""; } } }
+                        Button { text: "Добавить"; enabled: root.goal-draft != ""; clicked => { root.ai-player-goal(root.goal-draft); root.goal-draft = ""; } }
+                    }
+                }
+            }
+
+            // Белый список ников.
+            Card {
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 10px;
+                    Text { text: "Белый список ников"; font-size: 15px; color: Theme.on-surface; }
+                    Text { text: "Игроки, которым агент отвечает. Через запятую."; font-size: 12px; color: Theme.on-surface-variant; }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        TextField { horizontal-stretch: 1; placeholder: "ник1, ник2"; text <=> root.whitelist; edit-done => { root.set-ai-whitelist(root.whitelist); } }
+                    }
+                }
+            }
+
+            // Журнал событий агента.
+            Card {
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 6px;
+                    Text { text: "Журнал"; font-size: 15px; color: Theme.on-surface; }
+                    if root.log.length == 0 : Text { text: "Событий пока нет"; font-size: 13px; color: Theme.on-surface-variant; }
+                    for l in root.log : Text { text: l; font-family: "monospace"; font-size: 12px; color: Theme.on-surface-variant; wrap: word-wrap; }
+                }
+            }
+        }
+    }
+}

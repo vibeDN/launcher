@@ -1,0 +1,54 @@
+// Страница мода из каталога — структура как src/modals/Project.tsx: заголовок, автор, описание,
+// загрузки, категории, выбор версии (выпадающий список), «Установить», «На сайте».
+import { ComboBox } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { Button } from "../components/button.slint";
+import { Chip } from "../components/chip.slint";
+import { Dialog } from "../components/dialog.slint";
+import { ProjectInfo } from "../models.slint";
+
+export component ProjectDialog inherits Rectangle {
+    in-out property <bool> open: false;
+    in property <ProjectInfo> info;
+    in property <[string]> versions;
+    in-out property <int> version-index: 0;
+    callback install(string);        // install_mod(project) — id проекта; версия — по выбору в списке
+    callback open-site(string);      // ссылка на страницу проекта
+    callback close();
+
+    background: transparent;
+
+    Dialog {
+        title: root.info.title != "" ? root.info.title : "Мод";
+        open <=> root.open;
+        panel-width: 560px;
+        dismiss => { root.open = false; root.close(); }
+
+        VerticalLayout {
+            spacing: 12px;
+
+            Text { text: root.info.author != "" ? "Автор: " + root.info.author : ""; font-size: 14px; color: Theme.on-surface-variant; }
+            Text { text: root.info.description; font-size: 14px; color: Theme.on-surface; wrap: word-wrap; }
+            Text { text: root.info.downloads != "" ? "Загрузок: " + root.info.downloads : ""; font-size: 13px; color: Theme.on-surface-variant; }
+
+            HorizontalLayout {
+                spacing: 6px;
+                alignment: start;
+                for c in root.info.categories : Chip { text: c; }
+            }
+
+            Text { text: "Версия"; font-size: 13px; color: Theme.on-surface-variant; }
+            ComboBox {
+                model: root.versions;
+                current-index <=> root.version-index;
+            }
+
+            HorizontalLayout {
+                alignment: end;
+                spacing: 8px;
+                Button { text: "На сайте"; kind: "text"; clicked => { root.open-site(root.info.id); } }
+                Button { text: "Установить"; enabled: root.info.id != ""; clicked => { root.install(root.info.id); } }
+            }
+        }
+    }
+}

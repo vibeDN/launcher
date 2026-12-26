@@ -1,0 +1,342 @@
+// Страница сборки — структура как src/modals/InstancePage.tsx: заголовок («Назад», имя, «Играть»),
+// вкладки Моды / Ресурспаки / Шейдеры / Миры / Скриншоты / Логи / Настройки. Данные приходят из движка;
+// удаление модов, ресурспаков, шейдеров и миров — с подтверждением. Колбэки названы по командам движка.
+import { ScrollView, Slider } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { Button } from "../components/button.slint";
+import { Card } from "../components/card.slint";
+import { Chip } from "../components/chip.slint";
+import { Switch } from "../components/switch.slint";
+import { Icon } from "../components/icon.slint";
+import { TextField } from "../components/text-field.slint";
+import { ModFileItem, ContentFileItem, WorldItem } from "../models.slint";
+
+component FileRow inherits HorizontalLayout {
+    in property <string> name;
+    in property <string> meta;
+    in property <bool> enabled: true;
+    callback toggled(bool);
+    callback remove();
+    height: 56px;
+    spacing: 12px;
+    padding-left: 12px;
+    padding-right: 12px;
+    VerticalLayout {
+        alignment: center;
+        spacing: 2px;
+        Text { text: root.name; font-size: 15px; color: root.enabled ? Theme.on-surface : Theme.on-surface-variant; overflow: elide; }
+        Text { text: root.meta; font-size: 12px; color: Theme.on-surface-variant; }
+    }
+    Rectangle { horizontal-stretch: 1; max-width: 10000px; }
+    VerticalLayout { alignment: center; Switch { checked: root.enabled; toggled(v) => { root.toggled(v); } } }
+    VerticalLayout { alignment: center; Button { text: "Удалить"; kind: "text"; clicked => { root.remove(); } } }
+}
+
+// Строка с полем и кнопкой сохранения: Java, аргументы JVM, новое имя сборки.
+component SaveRow inherits HorizontalLayout {
+    in property <string> title;
+    in property <string> hint;
+    in-out property <string> value;
+    in property <string> action;
+    callback save(string);
+    height: 64px;
+    spacing: 12px;
+    padding-left: 12px;
+    padding-right: 12px;
+    VerticalLayout {
+        alignment: center;
+        spacing: 2px;
+        Text { text: root.title; font-size: 15px; color: Theme.on-surface; }
+        if root.hint != "" : Text { text: root.hint; font-size: 12px; color: Theme.on-surface-variant; }
+    }
+    Rectangle { horizontal-stretch: 1; max-width: 10000px; }
+    TextField { width: 300px; text <=> root.value; }
+    VerticalLayout { alignment: center; Button { text: root.action; kind: "tonal"; clicked => { root.save(root.value); } } }
+}
+
+export component InstanceScreen inherits Rectangle {
+    in property <string> name;
+    in property <string> version;
+    in property <string> loader;
+    in property <string> busy-build;
+    in property <string> status;
+    in property <float> busy-progress;
+    in property <[ModFileItem]> mods;
+    in property <[ContentFileItem]> resourcepacks;
+    in property <[ContentFileItem]> shaders;
+    in property <[WorldItem]> worlds;
+    in property <[string]> screenshots;
+    in property <string> log;
+    in-out property <string> java;
+    in-out property <string> jvm-args;
+    in-out property <string> pending-delete: "";      // мод: подтверждение удаления
+    in-out property <string> pending-content: "";     // ресурспак/шейдер: "kind|name"
+    in-out property <string> pending-world: "";
+    in-out property <string> group;          // группа сборки
+    in-out property <int> icon: 0;           // индекс иконки 0..11
+    property <[string]> icon-glyphs: ["\u{f8cd}", "\u{e1a1}", "\u{ea28}", "\u{e875}", "\u{eae9}", "\u{eb9b}", "\u{e91d}", "\u{e589}", "\u{e564}", "\u{ea0b}", "\u{eab1}", "\u{ea63}"];
+    callback set-group(string, string);
+    callback set-icon(string, int);       // мир: имя папки
+    in-out property <bool> pending-build: false;      // подтверждение удаления сборки
+    in-out property <string> new-name;
+    in-out property <int> tab: 0;      // 0 моды, 1 ресурспаки, 2 шейдеры, 3 миры, 4 скриншоты, 5 логи, 6 настройки
+    in-out property <float> ram-gb: 4;
+    property <[string]> tabs: ["Моды", "Ресурспаки", "Шейдеры", "Миры", "Скриншоты", "Логи", "Настройки"];
+    // Колбэки по командам движка.
+    callback back();
+    callback launch(string);
+    callback toggle-mod(string, string, bool);
+    callback delete-mod(string, string);
+    callback toggle-content(string, string, string, bool);
+    callback delete-content(string, string, string);
+    callback delete-world(string, string);
+    callback open-folder(string, string);
+    callback refresh-log(string);
+    callback set-ram(int);
+    callback set-java(string, string);
+    callback set-jvm-args(string, string);
+    callback delete-build(string);
+    callback rename-build(string, string);
+    callback duplicate-build(string);
+
+    background: transparent;
+
+    VerticalLayout {
+        padding: 24px;
+        spacing: 14px;
+        alignment: start;
+
+        HorizontalLayout {
+            spacing: 12px;
+            Button { text: "Назад"; kind: "text"; icon: "\u{e5c4}"; clicked => { root.back(); } }
+            VerticalLayout {
+                alignment: center;
+                Text { text: root.name; font-size: 24px; color: Theme.on-surface; }
+                Text { text: root.version + " · " + root.loader; font-size: 13px; color: Theme.on-surface-variant; }
+            }
+            Rectangle { horizontal-stretch: 1; max-width: 10000px; }
+            Button {
+                text: root.busy-build == root.name ? "Запуск…" : "Играть";
+                icon: root.busy-build == root.name ? "" : "\u{e037}";
+                enabled: root.busy-build == "";
+                clicked => { root.launch(root.name); }
+            }
+        }
+
+        if root.busy-build == root.name : Card {
+            height: 68px;
+            VerticalLayout {
+                padding: 14px;
+                spacing: 8px;
+                Text { text: root.status; font-size: 14px; color: Theme.on-surface; }
+                Rectangle {
+                    height: 4px;
+                    border-radius: Theme.shape-full;
+                    background: Theme.surface-container-highest;
+                    Rectangle {
+                        width: parent.width * max(0, min(1, root.busy-progress));
+                        height: parent.height;
+                        border-radius: Theme.shape-full;
+                        background: Theme.primary;
+                    }
+                }
+            }
+        }
+
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: start;
+            for t[i] in root.tabs : Chip {
+                text: t;
+                selected: root.tab == i;
+                clicked => { root.tab = i; }
+            }
+        }
+
+        // Моды.
+        if root.tab == 0 : Card {
+            VerticalLayout {
+                padding: 8px;
+                if root.mods.length == 0 : Text { text: "В сборке нет модов"; font-size: 14px; color: Theme.on-surface-variant; horizontal-alignment: center; }
+                if root.pending-delete != "" : HorizontalLayout {
+                    padding: 12px;
+                    spacing: 12px;
+                    Text { text: "Удалить " + root.pending-delete + "?"; font-size: 14px; color: Theme.on-surface; vertical-alignment: center; }
+                    Rectangle { horizontal-stretch: 1; max-width: 10000px; }
+                    Button { text: "Отмена"; kind: "text"; clicked => { root.pending-delete = ""; } }
+                    Button { text: "Удалить"; kind: "tonal"; clicked => { root.delete-mod(root.name, root.pending-delete); root.pending-delete = ""; } }
+                }
+                for m in root.mods : FileRow {
+                    name: m.name;
+                    meta: m.version + " · " + m.size;
+                    enabled: m.enabled;
+                    toggled(v) => { root.toggle-mod(root.name, m.name, v); }
+                    remove => { root.pending-delete = m.name; }
+                }
+                HorizontalLayout {
+                    padding: 8px;
+                    Button { text: "Открыть папку"; kind: "tonal"; clicked => { root.open-folder(root.name, "mods"); } }
+                }
+            }
+        }
+
+        // Ресурспаки и шейдеры: одинаковая структура, разный kind.
+        if root.tab == 1 || root.tab == 2 : Card {
+            VerticalLayout {
+                padding: 8px;
+                if (root.tab == 1 ? root.resourcepacks : root.shaders).length == 0 : Text {
+                    text: root.tab == 1 ? "Ресурспаков нет" : "Шейдеров нет";
+                    font-size: 14px; color: Theme.on-surface-variant; horizontal-alignment: center;
+                }
+                if root.pending-content != "" : HorizontalLayout {
+                    padding: 12px;
+                    spacing: 12px;
+                    Text { text: "Удалить " + root.pending-content + "?"; font-size: 14px; color: Theme.on-surface; vertical-alignment: center; }
+                    Rectangle { horizontal-stretch: 1; max-width: 10000px; }
+                    Button { text: "Отмена"; kind: "text"; clicked => { root.pending-content = ""; } }
+                    Button { text: "Удалить"; kind: "tonal"; clicked => { root.delete-content(root.name, root.tab == 1 ? "resourcepack" : "shader", root.pending-content); root.pending-content = ""; } }
+                }
+                for c in (root.tab == 1 ? root.resourcepacks : root.shaders) : FileRow {
+                    name: c.name;
+                    meta: c.size;
+                    enabled: c.enabled;
+                    toggled(v) => { root.toggle-content(root.name, root.tab == 1 ? "resourcepack" : "shader", c.name, v); }
+                    remove => { root.pending-content = c.name; }
+                }
+                HorizontalLayout {
+                    padding: 8px;
+                    Button { text: "Открыть папку"; kind: "tonal"; clicked => { root.open-folder(root.name, root.tab == 1 ? "resourcepacks" : "shaderpacks"); } }
+                }
+            }
+        }
+
+        // Миры.
+        if root.tab == 3 : Card {
+            VerticalLayout {
+                padding: 8px;
+                if root.worlds.length == 0 : Text { text: "Миров пока нет"; font-size: 14px; color: Theme.on-surface-variant; horizontal-alignment: center; }
+                if root.pending-world != "" : HorizontalLayout {
+                    padding: 12px;
+                    spacing: 12px;
+                    Text { text: "Удалить мир " + root.pending-world + "?"; font-size: 14px; color: Theme.on-surface; vertical-alignment: center; }
+                    Rectangle { horizontal-stretch: 1; max-width: 10000px; }
+                    Button { text: "Отмена"; kind: "text"; clicked => { root.pending-world = ""; } }
+                    Button { text: "Удалить"; kind: "tonal"; clicked => { root.delete-world(root.name, root.pending-world); root.pending-world = ""; } }
+                }
+                for w in root.worlds : HorizontalLayout {
+                    height: 56px;
+                    padding-left: 12px;
+                    padding-right: 12px;
+                    spacing: 12px;
+                    VerticalLayout {
+                        alignment: center;
+                        spacing: 2px;
+                        Text { text: w.name; font-size: 15px; color: Theme.on-surface; }
+                        Text { text: w.mode + " · " + w.size + " · " + w.last-played; font-size: 12px; color: Theme.on-surface-variant; }
+                    }
+                    Rectangle { horizontal-stretch: 1; max-width: 10000px; }
+                    VerticalLayout { alignment: center; Button { text: "Удалить"; kind: "text"; clicked => { root.pending-world = w.name; } } }
+                }
+                HorizontalLayout {
+                    padding: 8px;
+                    Button { text: "Открыть папку"; kind: "tonal"; clicked => { root.open-folder(root.name, "saves"); } }
+                }
+            }
+        }
+
+        // Скриншоты: имена файлов из папки.
+        if root.tab == 4 : Card {
+            VerticalLayout {
+                padding: 16px;
+                spacing: 8px;
+                if root.screenshots.length == 0 : Text { text: "Скриншоты появятся здесь после первой игры"; font-size: 14px; color: Theme.on-surface-variant; }
+                for s in root.screenshots : Text { text: s; font-size: 14px; color: Theme.on-surface; }
+                HorizontalLayout {
+                    alignment: start;
+                    Button { text: "Открыть папку"; kind: "tonal"; clicked => { root.open-folder(root.name, "screenshots"); } }
+                }
+            }
+        }
+
+        // Логи: хвост лога моноширинным шрифтом.
+        if root.tab == 5 : Card {
+            VerticalLayout {
+                padding: 16px;
+                spacing: 8px;
+                HorizontalLayout {
+                    Text { text: "Хвост лога"; font-size: 15px; color: Theme.on-surface; vertical-alignment: center; }
+                    Rectangle { horizontal-stretch: 1; max-width: 10000px; }
+                    Button { text: "Обновить"; kind: "tonal"; clicked => { root.refresh-log(root.name); } }
+                }
+                ScrollView {
+                    height: 420px;
+                    VerticalLayout {
+                        Text { text: root.log != "" ? root.log : "Лог пуст"; font-family: "monospace"; font-size: 12px; wrap: word-wrap; color: Theme.on-surface-variant; }
+                    }
+                }
+            }
+        }
+
+        // Настройки: память, Java, аргументы JVM, переименование, дублирование, удаление.
+        if root.tab == 6 : Card {
+            VerticalLayout {
+                padding: 8px;
+                spacing: 6px;
+                HorizontalLayout {
+                    height: 64px;
+                    padding-left: 12px;
+                    padding-right: 12px;
+                    spacing: 12px;
+                    VerticalLayout {
+                        alignment: center;
+                        Text { text: "Память: " + round(root.ram-gb) + " ГБ"; font-size: 15px; color: Theme.on-surface; }
+                    }
+                    Slider {
+                        horizontal-stretch: 1;
+                        minimum: 2;
+                        maximum: 16;
+                        value <=> root.ram-gb;
+                        changed value => { root.set-ram(round(self.value) * 1024); }
+                    }
+                }
+                SaveRow { title: "Java"; hint: "Путь к java, пусто — авто"; value <=> root.java; action: "Сохранить"; save(v) => { root.set-java(root.name, v); } }
+                SaveRow { title: "Аргументы JVM"; hint: "Например -XX:+UseG1GC"; value <=> root.jvm-args; action: "Сохранить"; save(v) => { root.set-jvm-args(root.name, v); } }
+                SaveRow { title: "Название"; hint: "Новое имя сборки"; value <=> root.new-name; action: "Переименовать"; save(v) => { root.rename-build(root.name, v); } }
+                SaveRow { title: "Группа"; hint: "Пусто — без группы"; value <=> root.group; action: "Сохранить"; save(v) => { root.set-group(root.name, v); } }
+                HorizontalLayout {
+                    height: 56px;
+                    padding-left: 12px;
+                    padding-right: 12px;
+                    spacing: 8px;
+                    VerticalLayout { alignment: center; Text { text: "Иконка"; font-size: 15px; color: Theme.on-surface; } }
+                    Rectangle { horizontal-stretch: 1; max-width: 10000px; }
+                    for g[i] in root.icon-glyphs : Rectangle {
+                        width: 40px;
+                        height: 40px;
+                        border-radius: Theme.shape-full;
+                        background: root.icon == i ? Theme.secondary-container : transparent;
+                        border-width: root.icon == i ? 0px : 1px;
+                        border-color: Theme.outline;
+                        Icon { glyph: g; icon-size: 22px; color: root.icon == i ? Theme.on-secondary-container : Theme.on-surface-variant; }
+                        TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.icon = i; root.set-icon(root.name, i); }
+                        }
+                    }
+                }
+                HorizontalLayout {
+                    padding: 12px;
+                    spacing: 8px;
+                    Button { text: "Дублировать"; kind: "outlined"; clicked => { root.duplicate-build(root.name); } }
+                    Rectangle { horizontal-stretch: 1; max-width: 10000px; }
+                    if !root.pending-build : Button { text: "Удалить сборку"; kind: "text"; clicked => { root.pending-build = true; } }
+                    if root.pending-build : Text { text: "Удалить сборку " + root.name + "?"; font-size: 14px; color: Theme.error; vertical-alignment: center; }
+                    if root.pending-build : Button { text: "Отмена"; kind: "text"; clicked => { root.pending-build = false; } }
+                    if root.pending-build : Button { text: "Удалить"; kind: "destructive"; clicked => { root.delete-build(root.name); root.pending-build = false; } }
+                }
+            }
+        }
+
+        Rectangle { vertical-stretch: 1; }
+    }
+}

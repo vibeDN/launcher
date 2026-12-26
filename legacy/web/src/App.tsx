@@ -11,6 +11,7 @@ import { LaunchToast, Toast } from './components/Toast'
 import { RewardHost } from './components/reward/RewardReveal'
 import { initChatScreen } from './state/chatScreen'
 import { Login } from './screens/Login'
+import { AiChat } from './components/AiChat'
 import { PixelTip } from './components/PixelTip'
 import { MilliDock } from './components/milli/MilliDock'
 // Screens are mounted only while open, and their chunks are prewarmed after boot
@@ -469,7 +470,11 @@ export function App() {
         logoutToLogin()
         showToast(t('Войди в аккаунт Millida — это нужно один раз'), 'error')
       } else if (acc) enterApp()
-      else logoutToLogin()
+      else {
+        // Fork: no Millida account needed, go straight to licence / offline.
+        logoutToLogin()
+        useFirstRun.setState({ open: true })
+      }
       void refreshProfiles()
       loadLiveRating()
       warmHeads(useAccounts.getState().list.filter((x) => !x.avatar).map((x) => x.nick))
@@ -545,6 +550,8 @@ export function App() {
 
   useEffect(() => {
     const onExpired = () => {
+      // Fork: without a Millida account every Millida API call is a 401, and that must not kick a game-account player out.
+      if (!hasMillidaAccount()) return
       // Чистим состояние и при logged=false: фоновые опросы (присутствие,
       // телеметрия, синк) идут и до входа в оболочку, и без очистки аккаунт
       // остаётся наполовину залогиненным до перезапуска.
@@ -927,6 +934,7 @@ export function App() {
       <SvgSprite />
       <BootUpdate />
       <Welcome />
+      <AiChat />
       <div className="window" id="win">
         <Titlebar />
         <UpdateBanner />

@@ -1,0 +1,72 @@
+// Страница сборки из каталога: обложка, описание, скриншоты, кнопка «Скачать» (install-pack).
+// Открывается кликом по карточке; сама ничего не скачивает.
+import { Theme } from "../theme.slint";
+import { Button } from "../components/button.slint";
+import { Chip } from "../components/chip.slint";
+import { Dialog } from "../components/dialog.slint";
+import { ProjectInfo } from "../models.slint";
+
+export component PackDialog inherits Rectangle {
+    in-out property <bool> open: false;
+    in property <ProjectInfo> info;
+    in property <image> cover;
+    in property <[image]> shots;
+    // Идёт установка (install-pack): кнопка неактивна и показывает статус.
+    in property <bool> busy: false;
+    callback install(string);     // скачать и поставить сборку
+    callback close();
+
+    background: transparent;
+
+    Dialog {
+        title: root.info.title != "" ? root.info.title : "Сборка";
+        open <=> root.open;
+        panel-width: 640px;
+        dismiss => { root.open = false; root.close(); }
+
+        VerticalLayout {
+            spacing: 12px;
+
+            // Обложка грузится в фоне: до её прихода — заглушка с подписью.
+            if root.cover.width > 0 : Image {
+                height: 200px;
+                source: root.cover;
+                image-fit: ImageFit.cover;
+            }
+            if root.cover.width == 0 : Rectangle {
+                height: 200px;
+                border-radius: Theme.shape-lg;
+                background: Theme.surface-container-highest;
+                Text { text: "Загружаем обложку…"; font-size: 14px; color: Theme.on-surface-variant; horizontal-alignment: center; vertical-alignment: center; }
+            }
+            Text { text: root.info.author != "" ? "Автор: " + root.info.author : ""; font-size: 14px; color: Theme.on-surface-variant; }
+            Text { text: root.info.description; font-size: 14px; color: Theme.on-surface; wrap: word-wrap; }
+            Text { text: root.info.downloads != "" ? "Загрузок: " + root.info.downloads : ""; font-size: 13px; color: Theme.on-surface-variant; }
+            HorizontalLayout {
+                spacing: 6px;
+                alignment: start;
+                for c in root.info.categories : Chip { text: c; }
+            }
+            if root.shots.length > 0 : HorizontalLayout {
+                spacing: 8px;
+                for s in root.shots : Image {
+                    height: 96px;
+                    width: 160px;
+                    source: s;
+                    image-fit: ImageFit.cover;
+                }
+            }
+            HorizontalLayout {
+                alignment: end;
+                spacing: 8px;
+                Button { text: "Закрыть"; kind: "text"; clicked => { root.open = false; root.close(); } }
+                Button {
+                    text: root.busy ? "Скачиваем и ставим…" : "Скачать";
+                    icon: root.busy ? "" : "\u{f090}";
+                    enabled: root.info.id != "" && !root.busy;
+                    clicked => { root.install(root.info.id); }
+                }
+            }
+        }
+    }
+}

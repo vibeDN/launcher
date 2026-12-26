@@ -7,6 +7,7 @@ pub mod hosting;
 pub mod system;
 pub mod overlay;
 pub mod milli;
+pub mod ai;
 pub mod party_voice;
 pub mod rewind;
 

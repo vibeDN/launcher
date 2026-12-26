@@ -1,0 +1,522 @@
+// Прототип лаунчера: навигация, экраны на моковых данных. Движка нет.
+// Контракт колбэков и свойств — CONTRACT.md.
+import "../fonts/GoogleSansFlex.ttf";
+import { Theme } from "theme.slint";
+// Rust меняет цвета темы (смена акцента), поэтому глобал виден снаружи.
+export { Theme }
+import { NavItem, BuildItem, ModItem, FriendItem, SettingItem, ServerItem, SkinItem, CardItem, ChatMsg, ModFileItem, ContentFileItem, WorldItem, ProjectInfo, BuildGroupItem, PackCover } from "models.slint";
+import { NavRail } from "components/nav-rail.slint";
+import { HomeScreen } from "screens/home.slint";
+import { BuildsScreen } from "screens/builds.slint";
+import { CatalogScreen } from "screens/catalog.slint";
+import { SettingsScreen } from "screens/settings.slint";
+import { ServersScreen } from "screens/servers.slint";
+import { AiChatScreen } from "screens/ai-chat.slint";
+import { AccountAddDialog } from "modals/account-add.slint";
+import { ImportDialog } from "modals/import.slint";
+import { InstanceScreen } from "screens/instance.slint";
+import { ProjectDialog } from "modals/project.slint";
+import { PackDialog } from "modals/pack.slint";
+import { AiPlayerScreen } from "screens/ai-player.slint";
+import { SkinsScreen } from "screens/skins.slint";
+
+export component App inherits Window {
+    title: "Millida Launcher";
+    icon: @image-url("assets/icon.png");
+    min-width: 800px;
+    min-height: 560px;
+    preferred-width: 1280px;
+    preferred-height: 800px;
+    background: Theme.surface;
+    default-font-family: "Google Sans Flex";
+
+    // Текущий раздел: 0 главная, 1 сборки, 2 каталог, 3 серверы, 4 скины, 5 настройки.
+    in-out property <int> section: 0;
+    in-out property <string> status: "";
+    // Состояние запуска: имя сборки и прогресс 0..1 (движок выставляет при установке и запуске).
+    in-out property <string> busy-build: "";
+    // Идёт поиск каталога (Modrinth).
+    in-out property <bool> searching: false;
+    // Ошибка каталога (нет сети и т.п.) и последний запрос для «Повторить».
+    in-out property <string> catalog-error: "";
+    in-out property <string> catalog-query: "";
+    in-out property <float> busy-progress: 0;
+
+    // Моковые данные. Rust-движок заменит их на свои модели.
+    in property <[NavItem]> nav-items: [
+        { label: "Главная", icon: "\u{e88a}" },
+        { label: "Сборки", icon: "\u{e8f1}" },
+        { label: "Каталог", icon: "\u{e574}" },
+        { label: "Серверы", icon: "\u{e875}" },
+        { label: "Скины", icon: "\u{e7fd}" },
+        { label: "Настройки", icon: "\u{e8b8}" },
+        { label: "Милли", icon: "\u{e65f}" },
+        { label: "ИИ-игрок", icon: "\u{f06c}" },
+    ];
+    in-out property <[BuildItem]> builds: [
+        { name: "Minecraft 1.21.11", version: "1.21.11", loader: "Fabric", last-played: "сегодня", initial: "M" },
+        { name: "Выживание", version: "1.20.1", loader: "Forge", last-played: "вчера", initial: "В" },
+        { name: "Креатив", version: "1.21.4", loader: "NeoForge", last-played: "3 дня назад", initial: "К" },
+    ];
+    in-out property <[CardItem]> packs: [
+        { id: "arcania", title: "Arcania", subtitle: "Приключения, 120 модов", initial: "A" },
+        { id: "oneblock", title: "OneBlock", subtitle: "Выживание на острове", initial: "O" },
+        { id: "anarchy", title: "Anarchy", subtitle: "Сервер без правил", initial: "N" },
+    ];
+    in-out property <[CardItem]> modes: [
+        { id: "survival", title: "Выживание", subtitle: "Классика", initial: "В" },
+        { id: "creative", title: "Творчество", subtitle: "Без ограничений", initial: "Т" },
+        { id: "minigames", title: "Мини-игры", subtitle: "Быстрые раунды", initial: "М" },
+    ];
+    in-out property <[ModItem]> mods: [
+        { id: "sodium", name: "Sodium", author: "jellysquid", downloads: "120 млн", category: "Оптимизация", initial: "S", installed: true },
+        { id: "iris", name: "Iris Shaders", author: "coderbot", downloads: "45 млн", category: "Шейдеры", initial: "I", installed: false },
+        { id: "jei", name: "JEI", author: "mezz", downloads: "90 млн", category: "Библиотеки", initial: "J", installed: false },
+        { id: "lithium", name: "Lithium", author: "CaffeineMC", downloads: "60 млн", category: "Оптимизация", initial: "L", installed: false },
+        { id: "waystones", name: "Waystones", author: "Blamejared", downloads: "12 млн", category: "Контент", initial: "W", installed: false },
+        { id: "appleskin", name: "AppleSkin", author: "squeek", downloads: "25 млн", category: "Библиотеки", initial: "A", installed: false },
+    ];
+    in-out property <[FriendItem]> friends: [
+        { name: "Ирина", initial: "И", status: "в Minecraft, сервер «Дом»", online: true },
+        { name: "Артём", initial: "А", status: "в лаунчере", online: true },
+        { name: "Лена", initial: "Л", status: "не в сети", online: false },
+    ];
+    in-out property <[ServerItem]> servers: [
+        { name: "Дом", address: "play.dom.example", initial: "Д", ping: 42, players: "7/20", online: true },
+        { name: "Выживание с друзьями", address: "survive.example.net", initial: "В", ping: 118, players: "15/30", online: true },
+        { name: "Старый сервер", address: "old.example.org", initial: "С", ping: -1, players: "0/10", online: false },
+    ];
+    in-out property <[SkinItem]> skins: [
+        { name: "Стив", model: "classic", initial: "С", active: true },
+        { name: "Алекс", model: "slim", initial: "А", active: false },
+    ];
+    in-out property <[SettingItem]> settings: [
+        { key: "auto-update", label: "Автообновление", hint: "Обновлять сборки в фоне", on: true },
+        { key: "news", label: "Новости", hint: "Показывать на главном экране", on: true },
+        { key: "tray", label: "Закрывать в трей", hint: "Не выходить при закрытии окна", on: false },
+        { key: "fast-download", label: "Быстрая загрузка", hint: "Параллельные потоки", on: true },
+    ];
+
+    // Колбэки для движка (имена по смыслу, см. CONTRACT.md).
+    callback launch(string);
+    callback create-build(string, string, string);
+    callback install-mod(string);
+    callback search-mods(string);
+    callback set-filter(string);
+    callback set-setting(string, bool);
+    callback set-theme-mode(string);
+    callback set-seed(string);
+    callback save-api-key(string);
+    callback open-section(string);
+    callback open-build(string);
+    callback search(string);
+    callback open-ai-build();
+    // Чат с ИИ (движок: src/ai.rs). Экран чата читает ai-messages и ai-busy, шлёт ai-send.
+    in-out property <[ChatMsg]> ai-messages: [];
+    in-out property <string> ai-busy: "";
+    callback ai-send(string);
+    // Текстовые настройки: ник, память в МБ, модель и адрес API ИИ. Значения подставляет движок при старте.
+    in-out property <string> nick: "";
+    in-out property <string> ram-mb: "";
+    in-out property <string> ai-model: "";
+    in-out property <string> ai-base-url: "";
+    in-out property <bool> ai-key-set: false;
+    callback set-text-setting(string, string);
+    // Аккаунт: account-kind "" (нет) | "offline" | "microsoft". Вход Microsoft: start-ms-login показывает ms-code и ms-url
+    // (браузер открывается сам), пока ms-code не пуст, идёт ожидание; cancel-ms-login отменяет.
+    in-out property <string> account-kind: "";
+    in-out property <string> account-nick: "";
+    // Диалог «Добавить аккаунт» открыт из карточки на главной или из настроек.
+    in-out property <bool> account-open: false;
+    // Диалог «Импорт сборок» (из Сборок и из пустого состояния).
+    in-out property <bool> import-open: false;
+    // Статистика «Наиграно» и список версий для диалога новой сборки; значения приходят из движка.
+    in-out property <string> total-playtime: "";
+    in-out property <int> sessions: 0;
+    in-out property <string> last-server: "";
+    in-out property <int> updates-count: 0;
+    in-out property <[string]> mc-versions: [];
+    // Открытая страница сборки: пусто — список сборок. Ставится колбэком open-build.
+    in-out property <string> instance-name: "";
+    in-out property <string> instance-version: "";
+    in-out property <string> instance-loader: "";
+    in-out property <[ModFileItem]> instance-mods: [];
+    in-out property <[ContentFileItem]> instance-resourcepacks: [];
+    in-out property <[ContentFileItem]> instance-shaders: [];
+    in-out property <[WorldItem]> instance-worlds: [];
+    in-out property <[string]> instance-screenshots: [];
+    in-out property <string> instance-log: "";
+    in-out property <string> instance-java: "";
+    // Группы сборок (get_profile_groups) и группа/иконка открытой сборки.
+    in-out property <[BuildGroupItem]> build-groups: [];
+    in-out property <string> instance-group: "";
+    in-out property <int> instance-icon: 0;
+    callback set-build-group(string, string);   // build, group
+    callback set-build-icon(string, int);       // build, icon index 0..11
+    in-out property <string> instance-jvm-args: "";
+    callback toggle-content(string, string, string, bool);   // build, kind, name, on
+    callback delete-content(string, string, string);         // build, kind, name
+    callback delete-world(string, string);                   // build, folder
+    callback refresh-log(string);
+    callback set-java(string, string);
+    callback set-jvm-args(string, string);
+    callback delete-build(string);
+    callback rename-build(string, string);
+    callback duplicate-build(string);
+    // Страница мода из каталога.
+    // ИИ-игрок (движок): состояние, цели, журнал, белый список.
+    in-out property <string> ai-player-state: "off";
+    // Имена сборок для выбора ИИ-игрока (движок заполняет по списку сборок).
+    in-out property <[string]> builds-names: [];
+    in-out property <bool> ai-player-on: false;
+    in-out property <[string]> ai-player-goals: [];
+    in-out property <[string]> ai-player-log: [];
+    in-out property <string> ai-whitelist: "";
+    callback add-ai-player(string);
+    callback set-ai-player-on(bool);
+    callback ai-player-goal(string);
+    callback set-ai-whitelist(string);
+    // Страница сборки из каталога (Modrinth/Millida): открывается кликом, скачивание — по кнопке.
+    in-out property <[PackCover]> pack-covers: [];
+    in-out property <bool> pack-open: false;
+    in-out property <ProjectInfo> pack-info;
+    in-out property <image> pack-cover;
+    in-out property <[image]> pack-shots: [];
+    callback open-pack-page(string);
+    callback install-pack(string);
+    // Идёт установка сборки из каталога: кнопка «Скачать» неактивна.
+    in-out property <bool> pack-busy: false;
+    in-out property <bool> project-open: false;
+    in-out property <ProjectInfo> project-info;
+    in-out property <[string]> project-versions: [];
+    callback open-project(string);
+    callback open-project-site(string);
+    // Лаунчеры, из которых можно перенести сборки (диалог импорта); список находит движок.
+    in-out property <[string]> found-launchers: [];
+    callback toggle-mod(string, string, bool);
+    callback delete-mod(string, string);
+    callback open-folder(string, string);
+    callback set-ram(int);
+    callback import-launcher(string);
+    callback import-folder();
+    callback import-file();
+    callback import-link(string);
+    in-out property <string> ms-code: "";
+    in-out property <string> ms-url: "";
+    callback set-offline-account(string);
+    callback start-ms-login();
+    callback cancel-ms-login();
+    callback copy-text(string);
+    callback logout-account();
+    callback open-pack(string);
+    callback launch-mode(string);
+    callback update-all-mods();
+    callback open-import();
+    callback open-mods();
+    callback quick-join(string);
+    callback search-servers(string);
+    callback launch-server(string);
+    callback add-server(string, string);
+    callback join-server(string);
+    callback upload-skin();
+    callback select-skin(string);
+    callback import-skin(string);
+
+    HorizontalLayout {
+        NavRail {
+            items: root.nav-items;
+            current: root.section;
+            select(i) => { root.section = i; }
+        }
+
+        content := Rectangle {
+            horizontal-stretch: 1;
+            clip: true;
+
+    // Общий хост: эффект появления 300 мс, emphasized-decelerate.
+    if root.section == 0 : Rectangle {
+        property <float> o: 0;
+        x: (1 - o) * 24px;
+        opacity: o;
+        init => { o = 1; }
+        animate o { duration: 300ms; easing: cubic-bezier(0.05, 0.7, 0.1, 1); }
+        HomeScreen {
+            width: parent.width;
+            height: parent.height;
+            builds: root.builds;
+            account-kind: root.account-kind;
+            open-account => { root.account-open = true; }
+            packs: root.packs;
+            modes: root.modes;
+            servers: root.servers;
+            busy-build: root.busy-build;
+            busy-progress: root.busy-progress;
+            launch-profile(name) => { root.launch(name); }
+            open-build(name) => {
+                root.instance-name = name;
+                root.open-build(name);
+            }
+            search(q) => { root.search(q); }
+            open-ai-build => {
+                root.section = 6;
+                root.open-ai-build();
+            }
+            pack-covers: root.pack-covers;
+            open-pack-page(id) => {
+                root.pack-open = true;
+                root.open-pack-page(id);
+            }
+            launch-mode(id) => { root.launch-mode(id); }
+            launch-server(a) => { root.join-server(a); }
+            open-section(s) => { root.open-section(s); }
+        }
+    }
+    if root.section == 1 : Rectangle {
+        property <float> o: 0;
+        x: (1 - o) * 24px;
+        opacity: o;
+        init => { o = 1; }
+        animate o { duration: 300ms; easing: cubic-bezier(0.05, 0.7, 0.1, 1); }
+        BuildsScreen {
+            width: parent.width;
+            height: parent.height;
+            builds: root.builds;
+            build-groups: root.build-groups;
+            busy-build: root.busy-build;
+            busy-progress: root.busy-progress;
+            total-playtime: root.total-playtime;
+            sessions: root.sessions;
+            last-server: root.last-server;
+            updates-count: root.updates-count;
+            versions: root.mc-versions;
+            launch(name) => { root.launch(name); }
+            open-build(name) => {
+                root.instance-name = name;
+                root.open-build(name);
+            }
+            create-build(n, v, l) => { root.create-build(n, v, l); }
+            update-all-mods => { root.update-all-mods(); }
+            open-import => { root.import-open = true; }
+            open-mods => { root.open-mods(); }
+            quick-join(a) => { root.quick-join(a); }
+        }
+    }
+    if root.section == 2 : Rectangle {
+        property <float> o: 0;
+        x: (1 - o) * 24px;
+        opacity: o;
+        init => { o = 1; }
+        animate o { duration: 300ms; easing: cubic-bezier(0.05, 0.7, 0.1, 1); }
+        CatalogScreen {
+            width: parent.width;
+            height: parent.height;
+            mods: root.mods;
+            build-name: root.builds.length > 0 ? root.builds[0].name : "";
+            searching: root.searching;
+            catalog-error: root.catalog-error;
+            retry => { root.search-mods(root.catalog-query); }
+            install-mod(id) => { root.install-mod(id); }
+            search(q) => {
+                root.catalog-query = q;
+                root.search-mods(q);
+            }
+            set-filter(f) => { root.set-filter(f); }
+            publish => { root.open-section("publish"); }
+            open-item(id) => {
+                root.project-open = true;
+                root.open-project(id);
+            }
+        }
+    }
+    if root.section == 3 : Rectangle {
+        property <float> o: 0;
+        x: (1 - o) * 24px;
+        opacity: o;
+        init => { o = 1; }
+        animate o { duration: 300ms; easing: cubic-bezier(0.05, 0.7, 0.1, 1); }
+        ServersScreen {
+            width: parent.width;
+            height: parent.height;
+            servers: root.servers;
+            add-server(n, a) => { root.add-server(n, a); }
+            join-server(a) => { root.join-server(a); }
+            filter-changed(f, v) => { root.set-filter(f + "=" + v); }
+            search(q) => { root.search-servers(q); }
+        }
+    }
+    if root.section == 4 : Rectangle {
+        property <float> o: 0;
+        x: (1 - o) * 24px;
+        opacity: o;
+        init => { o = 1; }
+        animate o { duration: 300ms; easing: cubic-bezier(0.05, 0.7, 0.1, 1); }
+        SkinsScreen {
+            width: parent.width;
+            height: parent.height;
+            skins: root.skins;
+            upload-skin => { root.upload-skin(); }
+            apply-skin(n) => { root.select-skin(n); }
+            import-skin(src) => { root.import-skin(src); }
+            select-section(i) => { root.open-section("skins-" + i); }
+        }
+    }
+    if root.section == 6 : Rectangle {
+        property <float> o: 0;
+        x: (1 - o) * 24px;
+        opacity: o;
+        init => { o = 1; }
+        animate o { duration: 300ms; easing: cubic-bezier(0.05, 0.7, 0.1, 1); }
+        AiChatScreen {
+            width: parent.width;
+            height: parent.height;
+            messages: root.ai-messages;
+            busy: root.ai-busy;
+            key-set: root.ai-key-set;
+            send(t) => { root.ai-send(t); }
+            open-settings => { root.section = 5; }
+        }
+    }
+    if root.section == 7 : Rectangle {
+        property <float> o: 0;
+        x: (1 - o) * 24px;
+        opacity: o;
+        init => { o = 1; }
+        animate o { duration: 300ms; easing: cubic-bezier(0.05, 0.7, 0.1, 1); }
+        AiPlayerScreen {
+            width: parent.width;
+            height: parent.height;
+            builds: root.builds-names;
+            player-state: root.ai-player-state;
+            agent-on: root.ai-player-on;
+            goals: root.ai-player-goals;
+            log: root.ai-player-log;
+            whitelist: root.ai-whitelist;
+            add-ai-player(b) => { root.add-ai-player(b); }
+            set-ai-player-on(v) => { root.set-ai-player-on(v); }
+            ai-player-goal(g) => { root.ai-player-goal(g); }
+            set-ai-whitelist(w) => { root.set-ai-whitelist(w); }
+        }
+    }
+    if root.section == 5 : Rectangle {
+        property <float> o: 0;
+        x: (1 - o) * 24px;
+        opacity: o;
+        init => { o = 1; }
+        animate o { duration: 300ms; easing: cubic-bezier(0.05, 0.7, 0.1, 1); }
+        SettingsScreen {
+            width: parent.width;
+            height: parent.height;
+            items: root.settings;
+            set-setting(k, v) => { root.set-setting(k, v); }
+            set-theme-mode(m) => {
+                Theme.dark = m != "light";
+                root.set-theme-mode(m);
+            }
+            set-seed(h) => { root.set-seed(h); }
+            save-api-key(k) => { root.save-api-key(k); }
+            account-kind: root.account-kind;
+            account-nick: root.account-nick;
+            act(k) => { if (k == "account") { root.account-open = true; } }
+            set-text-setting(k, v) => { root.set-text-setting(k, v); }
+            nick: root.nick;
+            ram-mb: root.ram-mb;
+            ai-model: root.ai-model;
+            ai-base-url: root.ai-base-url;
+            ai-key-set: root.ai-key-set;
+        }
+    }
+        }
+    }
+    if root.instance-name != "" : Rectangle {
+        width: parent.width;
+        height: parent.height;
+        background: Theme.surface;
+        InstanceScreen {
+            width: parent.width;
+            height: parent.height;
+            name: root.instance-name;
+            version: root.instance-version;
+            loader: root.instance-loader;
+            busy-build: root.busy-build;
+            status: root.status;
+            busy-progress: root.busy-progress;
+            mods: root.instance-mods;
+            group: root.instance-group;
+            icon: root.instance-icon;
+            set-group(b, g) => { root.set-build-group(b, g); }
+            set-icon(b, i) => { root.set-build-icon(b, i); }
+            resourcepacks: root.instance-resourcepacks;
+            shaders: root.instance-shaders;
+            worlds: root.instance-worlds;
+            screenshots: root.instance-screenshots;
+            log: root.instance-log;
+            java: root.instance-java;
+            jvm-args: root.instance-jvm-args;
+            back => { root.instance-name = ""; }
+            launch(n) => { root.launch(n); }
+            toggle-mod(b, n, v) => { root.toggle-mod(b, n, v); }
+            delete-mod(b, n) => { root.delete-mod(b, n); }
+            toggle-content(b, k, n, v) => { root.toggle-content(b, k, n, v); }
+            delete-content(b, k, n) => { root.delete-content(b, k, n); }
+            delete-world(b, f) => { root.delete-world(b, f); }
+            open-folder(b, k) => { root.open-folder(b, k); }
+            refresh-log(b) => { root.refresh-log(b); }
+            set-ram(m) => { root.set-ram(m); }
+            set-java(b, v) => { root.set-java(b, v); }
+            set-jvm-args(b, v) => { root.set-jvm-args(b, v); }
+            delete-build(b) => {
+                root.delete-build(b);
+                root.instance-name = "";
+            }
+            rename-build(b, n) => { root.rename-build(b, n); }
+            duplicate-build(b) => { root.duplicate-build(b); }
+        }
+    }
+    PackDialog {
+        width: parent.width;
+        height: parent.height;
+        open <=> root.pack-open;
+        info: root.pack-info;
+        cover: root.pack-cover;
+        shots: root.pack-shots;
+        busy: root.pack-busy;
+        install(id) => { root.install-pack(id); }
+    }
+
+    ProjectDialog {
+        width: parent.width;
+        height: parent.height;
+        open <=> root.project-open;
+        info: root.project-info;
+        versions: root.project-versions;
+        install(id) => { root.install-mod(id); }
+        open-site(id) => { root.open-project-site(id); }
+    }
+
+    AccountAddDialog {
+        width: parent.width;
+        height: parent.height;
+        open <=> root.account-open;
+        account-kind: root.account-kind;
+        account-nick: root.account-nick;
+        ms-code: root.ms-code;
+        ms-url: root.ms-url;
+        status: root.status;
+        set-offline-account(n) => { root.set-offline-account(n); }
+        start-ms-login => { root.start-ms-login(); }
+        cancel-ms-login => { root.cancel-ms-login(); }
+        copy-ms-code(c) => { root.copy-text(c); }
+        logout-account => { root.logout-account(); }
+    }
+    ImportDialog {
+        width: parent.width;
+        height: parent.height;
+        open <=> root.import-open;
+        status: root.status;
+        found-launchers: root.found-launchers;
+        import-launcher(n) => { root.import-launcher(n); }
+        import-folder => { root.import-folder(); }
+        import-file => { root.import-file(); }
+        import-link(l) => { root.import-link(l); }
+    }
+}
